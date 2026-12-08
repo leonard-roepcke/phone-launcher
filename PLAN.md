@@ -1,0 +1,73 @@
+# Plan: Terminal-style launcher for the Huawei P30 Pro
+
+## Context
+This is a public GitHub project: an Android home-screen launcher for a Huawei P30 Pro (EMUI 10 or 12, Android 10, API 29). The home screen looks like a terminal: you type commands and they launch apps.
+- **Stack:** Kotlin + Jetpack Compose.
+- **Workflow:** command line only (Gradle + adb from the terminal/LazyVim, no Android Studio).
+- **v1 scope:** list and launch apps, plus clock, date and battery in a status line.
+
+## Look (v1)
+```
+ 14:32  Tue 08.12.2026  bat 78%
+────────────────────────────────
+$ ls
+firefox  signal  spotify  camera ...
+$ open sig▌          (tab → signal)
+```
+- Black background, monospace font, a scrolling output history, and an input line at the bottom.
+- The keyboard opens automatically when you press Home.
+
+## Commands (v1)
+| Command | Effect |
+|---|---|
+| `ls` | list the installed apps |
+| `open <name>` / `<name>` | launch an app by exact name or unique prefix |
+| `help` | show the commands |
+| `clear` | clear the history |
+
+## Architecture: pure core, effects at the edge
+- `core/Command.kt`: `parse(input: String): Command`. A pure sealed class: `Ls`, `Open(query)`, `Help`, `Clear`, `Unknown`.
+- `core/Resolve.kt`: `resolveApp(query, apps): Resolution` (`Found` or `NotFound`; with several prefix matches it picks the alphabetically first). Pure.
+- `core/State.kt`: `reduce(state, event): State`. A pure reducer that holds the history and input.
+- `android/AppRepository.kt`: the one place that queries the system for apps. It uses `PackageManager` with the `ACTION_MAIN` + `CATEGORY_LAUNCHER` intent.
+- `android/Effects.kt`: launches intents and reads the battery from the sticky `ACTION_BATTERY_CHANGED` broadcast.
+- `MainActivity.kt`: Compose UI. Declared in `AndroidManifest.xml` with the `HOME` + `DEFAULT` intent categories, `launchMode=singleTask`, and a `<queries>` entry for launcher intents.
+
+The `core/` package has no Android imports, so it can be tested with plain JVM unit tests.
+
+## Repo setup
+- `minSdk 29`, `targetSdk 35`. Use the Gradle wrapper and a version catalog.
+- Use the coding style in `~/.claude/coding-style.md`: no comments, no single-character names, pure functions.
+- GitHub Actions: on every push, run `./gradlew test assembleDebug`. On a tag, publish a release with the APK.
+- README with a screenshot and install steps. License: MIT.
+
+## Hard rules from the user
+1. **Emulator first (top priority).** Test every change in an Android emulator before shipping. Use a headless AVD with API 29 (the same Android version as the P30 Pro). Do this:
+   - install the APK with `adb install`
+   - set it as the HOME app
+   - drive it with `adb shell input` (type commands, press Home)
+   - take screenshots with `adb exec-out screencap`
+   - check `logcat` for crashes
+
+   Repeat until everything really works. Subagents and self-improvement loops are allowed.
+2. **Release on every working version.** Commit, push and tag `vX.Y.Z`. GitHub Actions builds a signed release APK and attaches it to the GitHub Release, so the user can download it on the phone.
+3. Record the emulator test procedure as a project skill in `.claude/skills/emulator-test/`.
+
+## Steps
+0. Save this plan as `PLAN.md` in the project root, and add a project memory pointing to it, so the work can resume after a break.
+1. Set up the Android SDK command-line tools on Arch and scaffold the Gradle project.
+2. Write the pure core (parse, resolve, reduce) with unit tests.
+3. Build the Compose UI and add the HOME intent filter.
+4. Add the status line (clock, date, battery).
+5. Create the public GitHub repo, CI and the first release.
+
+## Decisions
+- Prefix with several matches: always pick the alphabetically first match (`open s` → `signal`). So `resolveApp` returns `Found` or `NotFound`; there is no `Ambiguous`.
+
+## Verification
+- `./gradlew test` runs the pure core tests: parse cases, prefix and ambiguity resolution, and reducer transitions.
+- Phone: turn on USB debugging (Settings → About → tap Build number 7×), run `adb install`, press Home, pick the launcher as the default, and launch 3 apps.
+- EMUI check: the launcher must survive a reboot and stay the default home app.
+
+## Later ideas (not v1)
+Aliases, `call <contact>`, pipes like `ls | grep sp`, command history with ↑, and color themes.
