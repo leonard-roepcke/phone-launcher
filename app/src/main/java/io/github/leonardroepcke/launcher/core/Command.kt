@@ -2,24 +2,48 @@ package io.github.leonardroepcke.launcher.core
 
 sealed interface Command {
     data object Empty : Command
-    data object Ls : Command
     data object Help : Command
     data object Clear : Command
     data object Home : Command
+    data class Ls(val showHidden: Boolean, val targets: List<String>) : Command
+    data class Cd(val target: String?) : Command
+    data class Mkdir(val names: List<String>) : Command
+    data class Rmdir(val names: List<String>) : Command
+    data class Mv(val sources: List<String>, val destination: String) : Command
+    data class Hide(val patterns: List<String>) : Command
+    data class Unhide(val patterns: List<String>) : Command
     data class Open(val query: String) : Command
-    data class Unknown(val input: String) : Command
+    data class Usage(val text: String) : Command
 }
+
+val commandNames = listOf("cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "open", "rmdir", "unhide")
 
 fun parse(input: String): Command {
     val words = input.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return Command.Empty
-    val arguments = words.drop(1).joinToString(" ")
+    val arguments = words.drop(1)
     return when (words.first().lowercase()) {
-        "ls" -> if (arguments.isEmpty()) Command.Ls else Command.Unknown(input.trim())
+        "ls" -> parseLs(arguments)
+        "cd" -> if (arguments.size <= 1) Command.Cd(arguments.firstOrNull()) else Command.Usage("usage: cd <folder>")
+        "mkdir" -> needs(arguments, "usage: mkdir <folder>") { Command.Mkdir(it) }
+        "rmdir" -> needs(arguments, "usage: rmdir <folder>") { Command.Rmdir(it) }
+        "mv" -> if (arguments.size >= 2) Command.Mv(arguments.dropLast(1), arguments.last()) else Command.Usage("usage: mv <app>... <folder>")
+        "hide" -> needs(arguments, "usage: hide <app>...") { Command.Hide(it) }
+        "unhide" -> needs(arguments, "usage: unhide <app>...") { Command.Unhide(it) }
+        "open" -> needs(arguments, "usage: open <name>") { Command.Open(it.joinToString(" ")) }
         "help" -> Command.Help
         "clear" -> Command.Clear
         "home" -> if (arguments.isEmpty()) Command.Home else Command.Open(words.joinToString(" "))
-        "open" -> if (arguments.isEmpty()) Command.Unknown(input.trim()) else Command.Open(arguments)
         else -> Command.Open(words.joinToString(" "))
     }
+}
+
+private fun needs(arguments: List<String>, usage: String, build: (List<String>) -> Command): Command =
+    if (arguments.isEmpty()) Command.Usage(usage) else build(arguments)
+
+private fun parseLs(arguments: List<String>): Command {
+    val (flags, targets) = arguments.partition { it.startsWith("-") && it.length > 1 }
+    val letters = flags.joinToString("") { it.drop(1) }
+    if (letters.any { it != 'a' && it != 'l' }) return Command.Usage("usage: ls [-a] [folder|pattern]...")
+    return Command.Ls(showHidden = 'a' in letters, targets = targets)
 }

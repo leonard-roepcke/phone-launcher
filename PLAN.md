@@ -68,6 +68,10 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - Enter on an empty line just echoes `$` like a shell. History is capped at 500 lines.
 - v0.2: built-in terminal keyboard (rows: digits, qwertyuiop, asdfghjkl, tab+zxcvbnm+⌫, `-`+space+enter) replaces the system IME, which never shows. Keys are tap-only (not focusable) so hardware Enter can't "click" a key. Hardware keys are handled in `dispatchKeyEvent`.
 - v0.2: on a fresh start, if not the default home app, show the system RoleManager popup. Declining prints a hint; `home` reopens it. Android restarts the process when the role changes, so the pending request is kept in SharedPreferences and reported on resume.
+- v0.3: keyboard is German QWERTZ (`1234567890ß`, `qwertzuiopü`, `asdfghjklöä`, tab+`yxcvbnm`+⌫, `- . * / ~`+space+enter).
+- v0.3: filesystem metaphor. Apps are files, folders are flat directories under `~` (no nesting). `ls` = current folder (folders first, with `/`); `ls <folder>` filters; any other `ls` argument is a glob (`*`, `?`) over all apps, printed with `folder/` paths. `ls .`/`~`/`..` work. `-a` shows hidden apps as `.name`; `-l` is accepted and ignored.
+- v0.3: `hide`/`unhide`/`mv` take several names or globs; a plain name resolves like `open` (exact, then prefix). Hidden apps: not in `ls`, not prefix-matched or tab-completed, but still open by exact name. `rmdir` moves contents back to `~`; there is no `rm` (apps can't be deleted).
+- v0.3: config (folders, hidden, placement keyed by `package/activity`) is a TSV file in `filesDir`, saved whenever it changes.
 - Back does nothing on the home screen.
 - The launcher hides itself from `ls`.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.

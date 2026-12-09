@@ -14,7 +14,7 @@ class StateTest {
         val state = submitted("ls")
         assertEquals(
             listOf(
-                Line("$ ls", LineKind.Prompt),
+                Line("~ $ ls", LineKind.Prompt),
                 Line("file  files  google-maps  signal  spotify", LineKind.Output),
             ),
             state.history,

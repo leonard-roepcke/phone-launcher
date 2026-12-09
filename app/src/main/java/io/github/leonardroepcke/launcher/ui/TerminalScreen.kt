@@ -46,6 +46,7 @@ import io.github.leonardroepcke.launcher.core.keyId
 import io.github.leonardroepcke.launcher.core.keyLabel
 import io.github.leonardroepcke.launcher.core.keyWidth
 import io.github.leonardroepcke.launcher.core.keyboardRows
+import io.github.leonardroepcke.launcher.core.prompt
 import kotlinx.coroutines.delay
 
 private val background = Color.Black
@@ -70,7 +71,7 @@ fun TerminalScreen(state: State, status: String, onEvent: (Event) -> Unit, apps:
         BasicText(status, style = baseStyle.copy(color = dimColor), modifier = Modifier.testTag("status"))
         Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(dimColor))
         History(state.history, Modifier.weight(1f))
-        InputLine(state.input)
+        InputLine(prompt(state.cwd), state.input)
         TerminalKeyboard { key -> onEvent(Event.Pressed(key, apps)) }
     }
 }
@@ -89,7 +90,7 @@ private fun History(history: List<Line>, modifier: Modifier) {
 }
 
 @Composable
-private fun InputLine(input: String) {
+private fun InputLine(promptText: String, input: String) {
     var cursorVisible by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -98,7 +99,7 @@ private fun InputLine(input: String) {
         }
     }
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        BasicText("$ ", style = baseStyle.copy(color = promptColor))
+        BasicText("$promptText ", style = baseStyle.copy(color = promptColor), modifier = Modifier.testTag("prompt"))
         BasicText(input, style = baseStyle, modifier = Modifier.testTag("input"))
         BasicText("█", style = baseStyle.copy(color = if (cursorVisible) promptColor else background))
     }

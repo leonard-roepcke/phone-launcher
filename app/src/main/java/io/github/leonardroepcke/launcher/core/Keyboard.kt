@@ -11,11 +11,11 @@ sealed interface Key {
 private fun characters(row: String): List<Key> = row.map { Key.Character(it) }
 
 val keyboardRows: List<List<Key>> = listOf(
-    characters("1234567890"),
-    characters("qwertyuiop"),
-    characters("asdfghjkl"),
-    listOf(Key.Tab) + characters("zxcvbnm") + Key.Backspace,
-    listOf(Key.Character('-'), Key.Space, Key.Enter),
+    characters("1234567890ß"),
+    characters("qwertzuiopü"),
+    characters("asdfghjklöä"),
+    listOf(Key.Tab) + characters("yxcvbnm") + Key.Backspace,
+    characters("-.*/~") + Key.Space + Key.Enter,
 )
 
 fun keyLabel(key: Key): String = when (key) {
@@ -35,9 +35,9 @@ fun keyId(key: Key): String = when (key) {
 }
 
 fun keyWidth(key: Key): Float = when (key) {
-    Key.Space -> 5f
-    Key.Enter -> 2f
-    Key.Tab, Key.Backspace -> 1.5f
+    Key.Space -> 4f
+    Key.Enter -> 2.5f
+    Key.Tab, Key.Backspace -> 2f
     is Key.Character -> 1f
 }
 

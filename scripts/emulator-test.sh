@@ -123,6 +123,40 @@ type_line "nope"
 shot 04-help-and-error
 ui_has "not found: nope" && pass "hardware keys type commands" || fail "hardware key input failed"
 
+type_line "clear"
+ui_has 'resource-id="key-z"' && ui_has 'resource-id="key-ü"' && ui_has 'resource-id="key-ß"' \
+    && pass "keyboard is German QWERTZ with umlauts" || fail "QWERTZ/umlaut keys missing"
+enter_on_screen() {
+    tap_keys "$1"
+    tap_node resource-id "key-enter"
+    sleep 1.5
+}
+enter_on_screen "mkdir tools"
+enter_on_screen "mv sett* c*r tools"
+enter_on_screen "ls"
+ui_has 'text="tools/  camera' && pass "mv with globs takes apps out of ~" || fail "ls after mv still shows moved apps"
+enter_on_screen "ls tools"
+ui_has 'text="calendar  settings"' && pass "ls <folder> filters by folder" || fail "ls tools wrong"
+enter_on_screen "hide clo*"
+enter_on_screen "clear"
+enter_on_screen "ls"
+ui_has 'clock' && fail "hidden app still in ls" || pass "hide removes app from ls"
+enter_on_screen "ls -a"
+ui_has '\.clock' && pass "ls -a shows hidden app as .clock" || fail "ls -a misses hidden app"
+enter_on_screen "cd tools"
+ui_has 'text="~/tools \$ "' && pass "cd changes the prompt" || fail "prompt did not change after cd"
+enter_on_screen "ls ."
+shot 04b-folders
+ui_has 'text="calendar  settings"' && pass "ls . lists current folder" || fail "ls . wrong"
+enter_on_screen "cd .."
+"$adb" shell am force-stop "$package"
+go_home
+enter_on_screen "ls *"
+ui_has 'tools/settings' && ui_has 'text="~ \$ ls \*"' && pass "folders survive restart, ls * shows paths" || fail "config lost after restart"
+enter_on_screen "ls -a"
+ui_has '\.clock' && pass "hidden apps survive restart" || fail "hidden lost after restart"
+enter_on_screen "unhide clock"
+
 type_line "clo"
 sleep 1
 resumed | grep -qi "deskclock" && pass "bare prefix launches Clock" || fail "bare prefix 'clo' did not launch clock"

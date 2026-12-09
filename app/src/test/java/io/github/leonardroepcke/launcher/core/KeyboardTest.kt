@@ -27,7 +27,7 @@ class KeyboardTest {
 
     @Test fun keyboardHasEveryLetterOnce() {
         val characters = keyboardRows.flatten().filterIsInstance<Key.Character>().map { it.char }
-        assertTrue(characters.containsAll(('a'..'z').toList() + ('0'..'9').toList() + '-'))
+        assertTrue(characters.containsAll(('a'..'z').toList() + ('0'..'9').toList() + "äöüß-.*/~".toList()))
         assertEquals(characters.size, characters.toSet().size)
     }
 
@@ -36,6 +36,11 @@ class KeyboardTest {
         listOf(Key.Space, Key.Backspace, Key.Enter, Key.Tab).forEach { special ->
             assertEquals(1, keys.count { it == special })
         }
+    }
+
+    @Test fun layoutIsQwertz() {
+        val letterRow = keyboardRows[1].filterIsInstance<Key.Character>().joinToString("") { it.char.toString() }
+        assertEquals("qwertzuiopü", letterRow)
     }
 
     @Test fun keyIdsAreUnique() {

@@ -16,16 +16,25 @@ $ open sig       ([tab] → open signal)
 
 | Command | Effect |
 |---|---|
-| `ls` | list installed apps |
+| `ls` | list folders (`games/`) and apps in the current folder |
+| `ls -a` | also show hidden apps (as `.name`, like dotfiles) |
+| `ls <folder>` | filter: only the apps in that folder |
+| `ls *`, `ls s*`, `ls ?ail` | every app matching the pattern, across all folders, with its path |
+| `ls .` / `ls ~` | current folder / top level |
 | `open <name>` | launch an app by name or prefix (`open sp` → spotify) |
 | `<name>` | same as `open <name>` |
+| `cd <folder>`, `cd ..` | enter a folder / go back; the prompt shows where you are (`~/games $`) |
+| `mkdir <folder>` | create a folder (category) |
+| `mv <app>... <folder>` | move apps into a folder, globs ok (`mv sp* music`); `mv <app> ~` moves it back out |
+| `rmdir <folder>` | delete a folder; its apps move back to `~` |
+| `hide <app>...` | hide apps from `ls` (globs ok); `unhide` shows them again |
 | `home` | make Term Launcher the default home app (opens the system popup) |
 | `help` | show the commands |
 | `clear` | clear the screen |
 
-Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). If a prefix matches several apps, the alphabetically first one wins. Press `tab` to complete a name.
+Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). If a prefix matches several apps, the alphabetically first one wins. Hidden apps still open by their exact name, but not by prefix. Press `tab` to complete commands, apps and folders. Folders and hidden apps are saved across restarts.
 
-The launcher has its own minimal terminal keyboard (digits, letters, `-`, tab, backspace, space, enter); the system keyboard never pops up. Hardware keyboards work too.
+The launcher has its own minimal German (QWERTZ) terminal keyboard with ä ö ü ß and a symbol row `- . * / ~`; the system keyboard never pops up. Hardware keyboards work too.
 
 ## Install
 

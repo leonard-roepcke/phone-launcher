@@ -20,6 +20,8 @@ import io.github.leonardroepcke.launcher.android.isDefaultHome
 import io.github.leonardroepcke.launcher.android.keyOf
 import io.github.leonardroepcke.launcher.android.launchApp
 import io.github.leonardroepcke.launcher.android.loadApps
+import io.github.leonardroepcke.launcher.android.loadConfig
+import io.github.leonardroepcke.launcher.android.saveConfig
 import io.github.leonardroepcke.launcher.android.markHomeRequestPending
 import io.github.leonardroepcke.launcher.android.takeHomeRequestPending
 import io.github.leonardroepcke.launcher.core.App
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        state = state.copy(config = loadConfig(this))
         setContent {
             BackHandler {}
             TerminalScreen(state = state, status = status, onEvent = ::dispatch, apps = apps)
@@ -80,7 +83,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dispatch(event: Event) {
+        val previous = state.config
         state = reduce(state, event)
+        if (state.config != previous) saveConfig(this, state.config)
         when (val effect = state.effect) {
             null -> Unit
             is Effect.Launch -> dispatch(Event.LaunchFinished(effect.app, launchApp(this, effect.app)))
