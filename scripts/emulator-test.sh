@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -uo pipefail
 
 apk="${1:-app/build/outputs/apk/debug/app-debug.apk}"
 shots="${SHOTS_DIR:-build/emulator-shots}"
@@ -14,7 +14,35 @@ pass() { echo "PASS  $1"; }
 fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
 shot() { "$adb" exec-out screencap -p > "$shots/$1.png"; }
 resumed() { "$adb" shell dumpsys activity activities | grep -m1 -E "mResumedActivity|ResumedActivity:" || true; }
-keyboard_shown() { "$adb" shell dumpsys input_method | grep -q "mInputShown=true"; }
+system_keyboard_shown() { "$adb" shell dumpsys input_method | grep -q "mInputShown=true"; }
+ui_dump() {
+    "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+    "$adb" shell cat /sdcard/ui.xml
+}
+ui_has() { ui_dump | grep -q "$1"; }
+tap_node() {
+    local center
+    center="$(ui_dump | python3 -I -c '
+import re, sys
+attribute, value = sys.argv[1], sys.argv[2]
+for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
+    match = re.search(attribute + r"=\"([^\"]*)\"", node)
+    if match and match.group(1).lower() == value.lower():
+        left, top, right, bottom = map(int, re.findall(r"\d+", re.search(r"bounds=\"([^\"]*)\"", node).group(1)))
+        print((left + right) // 2, (top + bottom) // 2)
+        break
+' "$1" "$2")"
+    [ -n "$center" ] || return 1
+    "$adb" shell input tap $center
+}
+tap_keys() {
+    local word="$1" i char
+    for ((i = 0; i < ${#word}; i++)); do
+        char="${word:$i:1}"
+        [ "$char" = " " ] && char="space"
+        tap_node resource-id "key-$char"
+    done
+}
 type_line() {
     "$adb" shell input text "$(printf '%s' "$1" | sed 's/ /%s/g')"
     "$adb" shell input keyevent KEYCODE_ENTER
@@ -24,80 +52,99 @@ go_home() {
     "$adb" shell input keyevent KEYCODE_HOME
     sleep 2
 }
+wait_boot() {
+    "$adb" wait-for-device
+    for _ in $(seq 1 120); do
+        [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
+        sleep 2
+    done
+}
+home_holder() {
+    "$adb" shell cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME \
+        | grep -m1 packageName | tr -d '\r '
+}
 
-"$adb" wait-for-device
-for _ in $(seq 1 120); do
-    [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
-    sleep 2
-done
+wait_boot
 "$adb" shell settings put global window_animation_scale 0
 "$adb" shell settings put global transition_animation_scale 0
 
 "$adb" uninstall "$package" > /dev/null 2>&1 || true
 "$adb" install "$apk" > /dev/null
-"$adb" shell cmd package set-home-activity "$activity" > /dev/null
 "$adb" logcat -c
-"$adb" shell am force-stop "$package"
+
+"$adb" shell am start -n "$activity" > /dev/null
+sleep 3
+shot 01-popup
+resumed | grep -q "permissioncontroller" && pass "popup asks to become default home on first start" || fail "no default-home popup on first start"
+tap_node text "CANCEL" || "$adb" shell input keyevent KEYCODE_BACK
+sleep 2
+ui_has "not the default home app yet" && pass "declining the popup prints a hint" || fail "no hint after declining popup"
+
+tap_keys "home"
+tap_node resource-id "key-enter"
+sleep 2
+resumed | grep -q "permissioncontroller" && pass "home command reopens the popup" || fail "home command did not open popup"
+tap_node text "Term Launcher" || true
+sleep 1
+tap_node text "Set as default" || tap_node text "SET AS DEFAULT" || true
+sleep 2
+shot 02-accepted
+home_holder | grep -q "$package" && pass "accepting makes it the default home app" || fail "not default after accepting: $(home_holder)"
+ui_has "term launcher is your home app" && pass "confirmation printed" || fail "no confirmation line"
+
 go_home
-for _ in $(seq 1 30); do
-    keyboard_shown && break
-    sleep 1
-done
-sleep 0.5
-shot 01-home
+resumed | grep -q "$package" && pass "HOME shows the launcher" || fail "HOME does not show the launcher"
+system_keyboard_shown && fail "system keyboard is showing" || pass "system keyboard stays hidden"
+ui_has 'resource-id="key-enter"' && pass "terminal keyboard is visible" || fail "terminal keyboard missing"
 
-resumed | grep -q "$package" && pass "launcher is the resumed home activity" || fail "launcher not resumed after HOME"
-keyboard_shown && pass "keyboard opens on HOME" || fail "keyboard not shown on HOME"
+tap_keys "ls"
+tap_node resource-id "key-enter"
+sleep 1.5
+shot 03-ls-on-screen-keys
+ui_has "settings" && pass "on-screen keys type and run ls" || fail "on-screen keys did not run ls"
 
-type_line "ls"
-shot 02-ls
-"$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-"$adb" shell cat /sdcard/ui.xml | grep -q "settings" && pass "first command after cold start works (ls lists settings)" || fail "ls output missing after cold start"
+tap_keys "oepn"
+tap_node resource-id "key-backspace"
+tap_node resource-id "key-backspace"
+tap_node resource-id "key-backspace"
+tap_keys "pen set"
+tap_node resource-id "key-tab"
+sleep 1
+ui_has 'text="open settings"' && pass "backspace + tab on screen keys -> open settings" || fail "backspace/tab on screen keys failed"
+tap_node resource-id "key-enter"
+sleep 2
+resumed | grep -q "com.android.settings" && pass "enter launches Settings" || fail "enter did not launch Settings"
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 2
+resumed | grep -q "$package" && pass "closing an app with BACK returns to the launcher" || fail "BACK from app did not return to launcher"
 
 type_line "help"
 type_line "nope"
-shot 03-help-and-error
+shot 04-help-and-error
+ui_has "not found: nope" && pass "hardware keys type commands" || fail "hardware key input failed"
 
-type_line "open sett"
-resumed | grep -q "com.android.settings" && pass "open sett launches Settings" || fail "open sett did not launch Settings"
-shot 04-settings
-
-go_home
-resumed | grep -q "$package" && pass "HOME returns to launcher" || fail "HOME did not return to launcher"
-keyboard_shown && pass "keyboard reopens on HOME" || fail "keyboard not shown after returning"
-
-type_line "cam"
-resumed | grep -qiE "camera|permissioncontroller" && pass "bare prefix launches Camera" || fail "bare prefix 'cam' did not launch camera"
-go_home
-
-"$adb" shell input text "open%sset"
-"$adb" shell input keyevent KEYCODE_TAB
+type_line "clo"
 sleep 1
-"$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-"$adb" shell cat /sdcard/ui.xml | grep -q 'text="open settings"' && pass "tab completes open set -> open settings" || fail "tab completion did not work"
-shot 05-tab
-"$adb" shell input keyevent KEYCODE_ENTER
-sleep 1.5
-go_home
+resumed | grep -qi "deskclock" && pass "bare prefix launches Clock" || fail "bare prefix 'clo' did not launch clock"
+"$adb" shell am force-stop com.android.deskclock
+sleep 2
+resumed | grep -q "$package" && pass "killed app falls back to the launcher" || fail "killed app did not fall back to launcher"
 
 type_line "clear"
-shot 06-cleared
-
+shot 05-cleared
 
 "$adb" shell am force-stop "$package"
 go_home
 resumed | grep -q "$package" && pass "launcher restarts after force-stop" || fail "launcher did not restart"
+sleep 2
+resumed | grep -q "permissioncontroller" && fail "popup shown although already default" || pass "no popup when already default"
 
 crashes="$("$adb" logcat -d -b crash | grep -c "$package" || true)"
 [ "$crashes" = "0" ] && pass "no crashes in logcat" || fail "$crashes crash lines in logcat"
 
 if [ "${SKIP_REBOOT:-0}" != "1" ]; then
     "$adb" reboot
-    "$adb" wait-for-device
-    for _ in $(seq 1 120); do
-        [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
-        sleep 2
-    done
+    wait_boot
     sleep 5
     go_home
     resumed | grep -q "$package" && pass "still the home app after reboot" || fail "not home after reboot"

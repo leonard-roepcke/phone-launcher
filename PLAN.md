@@ -66,8 +66,9 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - App names are the label lowercased, spaces → `-` (`Google Maps` → `google-maps`); `open google maps` also works. An exact name beats a longer prefix match (`file` vs `files`).
 - Any unknown first word is treated as an app name; `open` without a name prints a usage hint.
 - Enter on an empty line just echoes `$` like a shell. History is capped at 500 lines.
-- Phone keyboards have no Tab, so there is a tappable `[tab]` button at the end of the input line; hardware Tab works too.
-- Back does nothing on the home screen. Tapping anywhere refocuses the input and reopens the keyboard.
+- v0.2: built-in terminal keyboard (rows: digits, qwertyuiop, asdfghjkl, tab+zxcvbnm+⌫, `-`+space+enter) replaces the system IME, which never shows. Keys are tap-only (not focusable) so hardware Enter can't "click" a key. Hardware keys are handled in `dispatchKeyEvent`.
+- v0.2: on a fresh start, if not the default home app, show the system RoleManager popup. Declining prints a hint; `home` reopens it. Android restarts the process when the role changes, so the pending request is kept in SharedPreferences and reported on resume.
+- Back does nothing on the home screen.
 - The launcher hides itself from `ls`.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.
 - Release signing key lives outside the repo at `~/.android/keystores/phone-launcher.jks` (+ `.env` with passwords) and as GitHub secrets. Losing it means users must uninstall before updating.

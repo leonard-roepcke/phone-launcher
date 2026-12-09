@@ -19,11 +19,13 @@ echo no | JAVA_HOME=$(mise where java) $sdk/cmdline-tools/latest/bin/avdmanager 
    `~/Android/Sdk/emulator/emulator -avd launcher29 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect`
 2. Build: `mise x -- ./gradlew test assembleDebug`
 3. Run: `scripts/emulator-test.sh` (optionally pass an APK path; screenshots go to `build/emulator-shots/`).
-   It waits for boot, installs, sets the HOME activity, cold-starts via HOME, then checks:
-   keyboard opens on HOME, first command after cold start isn't dropped, `ls`, `help`, unknown name error,
-   `open sett` launches Settings, HOME returns and reopens the keyboard, bare prefix `cam` launches Camera,
-   `clear`, restart after force-stop, and no crash lines in `logcat -b crash`.
-4. Must print `ALL PASSED`. Run it 3 times for anything touching focus/keyboard (it was flaky there before).
+   It reinstalls fresh, then checks: default-home popup on first start, CANCEL prints a hint, `home` reopens it,
+   accepting makes it default + prints confirmation, system IME hidden, terminal keyboard typing (tap by resource-id
+   `key-<char>`, `key-tab`, `key-backspace`, `key-enter`), hardware keys, Back/kill from an app returns to the launcher,
+   prefix launch (`clo` → Clock; the emulator Camera crashes on its own, don't use it), restart after force-stop,
+   no crashes, still home after reboot (`SKIP_REBOOT=1` to skip).
+4. Must print `ALL PASSED`. Test debug and the signed release APK (R8). If a run fails broadly, a leftover system
+   dialog from manual poking is the usual cause: press Back and rerun.
 5. Look at the screenshots (`Read` the PNGs) for layout problems: wrapped lines, overlap with the keyboard, status line.
 6. New bug found → add a pure unit test in `app/src/test` if it's in `core/`, otherwise add a check to `scripts/emulator-test.sh`.
 

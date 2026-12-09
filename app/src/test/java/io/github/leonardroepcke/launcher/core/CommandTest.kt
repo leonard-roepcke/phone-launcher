@@ -18,5 +18,9 @@ class CommandTest {
 
     @Test fun openWithoutNameIsUnknown() = assertEquals(Command.Unknown("open"), parse("open "))
 
+    @Test fun homeIsParsed() = assertEquals(Command.Home, parse("home"))
+
+    @Test fun homeWithWordsIsAppName() = assertEquals(Command.Open("home assistant"), parse("home assistant"))
+
     @Test fun bareNameIsOpen() = assertEquals(Command.Open("signal"), parse("signal"))
 }

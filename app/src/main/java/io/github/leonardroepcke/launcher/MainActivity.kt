@@ -1,22 +1,29 @@
 package io.github.leonardroepcke.launcher
 
-import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.leonardroepcke.launcher.android.batteryPercent
+import io.github.leonardroepcke.launcher.android.homeRoleIntent
+import io.github.leonardroepcke.launcher.android.isDefaultHome
+import io.github.leonardroepcke.launcher.android.keyOf
 import io.github.leonardroepcke.launcher.android.launchApp
 import io.github.leonardroepcke.launcher.android.loadApps
+import io.github.leonardroepcke.launcher.android.markHomeRequestPending
+import io.github.leonardroepcke.launcher.android.takeHomeRequestPending
 import io.github.leonardroepcke.launcher.core.App
+import io.github.leonardroepcke.launcher.core.Effect
 import io.github.leonardroepcke.launcher.core.Event
 import io.github.leonardroepcke.launcher.core.State
 import io.github.leonardroepcke.launcher.core.reduce
@@ -30,20 +37,20 @@ class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
     private var apps by mutableStateOf(emptyList<App>())
     private var status by mutableStateOf("")
-    private var focusRequests by mutableIntStateOf(0)
+
+    private var awaitingHomeResult = false
+
+    private val homeRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        awaitingHomeResult = false
+        reportPendingHomeRequest()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             BackHandler {}
-            TerminalScreen(
-                state = state,
-                status = status,
-                focusRequests = focusRequests,
-                onEvent = ::dispatch,
-                apps = apps,
-            )
+            TerminalScreen(state = state, status = status, onEvent = ::dispatch, apps = apps)
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -53,27 +60,46 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (savedInstanceState == null && !isDefaultHome(this)) requestHome()
     }
 
     override fun onResume() {
         super.onResume()
         apps = loadApps(this)
-        focusRequests += 1
+        if (!awaitingHomeResult) reportPendingHomeRequest()
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) focusRequests += 1
+    private fun reportPendingHomeRequest() {
+        if (takeHomeRequestPending(this)) dispatch(Event.HomeChecked(isDefaultHome(this)))
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        focusRequests += 1
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val key = keyOf(event.keyCode, event) ?: return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) dispatch(Event.Pressed(key, apps))
+        return true
     }
 
     private fun dispatch(event: Event) {
         state = reduce(state, event)
-        val app = state.pendingLaunch ?: return
-        state = reduce(state, Event.LaunchFinished(app, launchApp(this, app)))
+        when (val effect = state.effect) {
+            null -> Unit
+            is Effect.Launch -> dispatch(Event.LaunchFinished(effect.app, launchApp(this, effect.app)))
+            Effect.RequestHome -> {
+                requestHome()
+                dispatch(Event.HomeRequested)
+            }
+        }
+    }
+
+    private fun requestHome() {
+        try {
+            markHomeRequestPending(this)
+            awaitingHomeResult = true
+            homeRequest.launch(homeRoleIntent(this))
+        } catch (error: ActivityNotFoundException) {
+            awaitingHomeResult = false
+            takeHomeRequestPending(this)
+            dispatch(Event.HomeChecked(isDefault = false))
+        }
     }
 }

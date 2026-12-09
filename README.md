@@ -19,17 +19,22 @@ $ open sig       ([tab] → open signal)
 | `ls` | list installed apps |
 | `open <name>` | launch an app by name or prefix (`open sp` → spotify) |
 | `<name>` | same as `open <name>` |
+| `home` | make Term Launcher the default home app (opens the system popup) |
 | `help` | show the commands |
 | `clear` | clear the screen |
 
-Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). If a prefix matches several apps, the alphabetically first one wins. Tap `[tab]` (or press Tab on a hardware keyboard) to complete a name.
+Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). If a prefix matches several apps, the alphabetically first one wins. Press `tab` to complete a name.
+
+The launcher has its own minimal terminal keyboard (digits, letters, `-`, tab, backspace, space, enter); the system keyboard never pops up. Hardware keyboards work too.
 
 ## Install
 
 1. On the phone, open the [latest release](../../releases/latest) and download `term-launcher-vX.Y.Z.apk`.
 2. Open the file and allow installing from your browser when asked.
-3. Press Home and pick **Term Launcher**, then choose **Always**.
-   On Huawei/EMUI: Settings → Apps → Default apps → Launcher → Term Launcher.
+3. Open Term Launcher. It asks to become your default home app: pick **Term Launcher** and tap **Set as default**.
+   Missed it? Type `home`, or on Huawei/EMUI go to Settings → Apps → Default apps → Launcher.
+
+After that, closing any app (Back, Home, or the app stopping) lands you back in the terminal.
 
 To go back, pick your old launcher in the same setting.
 
