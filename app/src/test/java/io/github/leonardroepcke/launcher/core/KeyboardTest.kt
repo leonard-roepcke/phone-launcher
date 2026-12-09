@@ -6,7 +6,7 @@ import org.junit.Test
 
 class KeyboardTest {
     private fun pressed(state: State, vararg keys: Key): State =
-        keys.fold(state) { current, key -> reduce(current, Event.Pressed(key, testApps)) }
+        keys.fold(state.copy(config = visibleConfig)) { current, key -> reduce(current, Event.Pressed(key, testApps)) }
 
     @Test fun charactersAppend() =
         assertEquals("ls", pressed(State(), Key.Character('l'), Key.Character('s')).input)

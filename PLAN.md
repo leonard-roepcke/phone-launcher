@@ -72,6 +72,10 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.3: filesystem metaphor. Apps are files, folders are flat directories under `~` (no nesting). `ls` = current folder (folders first, with `/`); `ls <folder>` filters; any other `ls` argument is a glob (`*`, `?`) over all apps, printed with `folder/` paths. `ls .`/`~`/`..` work. `-a` shows hidden apps as `.name`; `-l` is accepted and ignored.
 - v0.3: `hide`/`unhide`/`mv` take several names or globs; a plain name resolves like `open` (exact, then prefix). Hidden apps: not in `ls`, not prefix-matched or tab-completed, but still open by exact name. `rmdir` moves contents back to `~`; there is no `rm` (apps can't be deleted).
 - v0.3: config (folders, hidden, placement keyed by `package/activity`) is a TSV file in `filesDir`, saved whenever it changes.
+- v0.4: everything is hidden by default (config stores `shown` keys; old v0.3 `hidden` lines are ignored, so after the update all apps are hidden). Hidden apps need the dot everywhere names are typed (`open .x`, `ls .x*`, `mv .x dir`); `mv` and `unhide` also accept a hidden app without the dot, `unhide *` shows everything. A plain name that only matches a hidden app prints a hint.
+- v0.4: duplicate labels get stable numbered names (`clock`, `clock-2`, ordered by package); `ls -l` shows package names to tell them apart.
+- v0.4: names accept paths: `folder/name`, `~/folder/name`, `./name`. Resolution order: exact in cwd, exact anywhere, prefix in cwd, prefix anywhere.
+- v0.4: tab is bash-like: complete to the longest common prefix; if no progress and several matches, print them. Folders complete with a trailing `/`.
 - Back does nothing on the home screen.
 - The launcher hides itself from `ls`.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.

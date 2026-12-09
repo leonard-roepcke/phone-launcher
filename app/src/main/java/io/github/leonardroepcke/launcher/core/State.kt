@@ -29,16 +29,19 @@ sealed interface Event {
 
 val helpLines: List<String> = listOf(
     "ls              list apps and folders",
-    "ls -a           also hidden apps",
+    "ls -a           also hidden (.name)",
+    "ls -l           show package names",
     "ls <dir|pat>    ls games, ls s*, ls *",
     "open <name>     launch (prefix ok)",
+    "open .<name>    launch a hidden app",
     "<name>          same as open <name>",
     "cd <dir>        enter folder, cd ..",
     "mkdir <dir>     create folder",
     "rmdir <dir>     delete folder",
     "mv <app> <dir>  move apps, mv sp* ~",
     "hide <app>      hide from ls",
-    "unhide <app>    show again",
+    "unhide <app>    show it (unhide *)",
+    "tab             complete, list options",
     "home            set as home app",
     "clear           clear the screen",
 )
@@ -50,7 +53,7 @@ const val maxHistory = 500
 fun reduce(state: State, event: Event): State = when (event) {
     is Event.Typed -> state.copy(input = event.text)
     is Event.Pressed -> press(state, event)
-    is Event.Completed -> state.copy(input = complete(state.input, event.apps, state.config))
+    is Event.Completed -> completeInput(state, event.apps)
     is Event.Submitted -> submit(state, event.apps)
     is Event.LaunchFinished -> finishLaunch(state, event)
     Event.HomeRequested -> state.copy(effect = null)
@@ -59,8 +62,15 @@ fun reduce(state: State, event: Event): State = when (event) {
 
 private fun press(state: State, event: Event.Pressed): State = when (event.key) {
     Key.Enter -> submit(state, event.apps)
-    Key.Tab -> state.copy(input = complete(state.input, event.apps, state.config))
+    Key.Tab -> completeInput(state, event.apps)
     else -> state.copy(input = applyKey(state.input, event.key))
+}
+
+private fun completeInput(state: State, apps: List<App>): State {
+    val completion = complete(state.input, apps, state.config)
+    val completed = state.copy(input = completion.input)
+    if (completion.options.isEmpty()) return completed
+    return completed.withHistory(state.history + output(completion.options.joinToString("  ")))
 }
 
 private fun submit(state: State, apps: List<App>): State {
@@ -81,11 +91,17 @@ private fun applyOutcome(state: State, echoed: List<Line>, outcome: Outcome): St
     state.withHistory(echoed + outcome.lines).copy(config = outcome.config, cwd = outcome.cwd)
 
 private fun open(state: State, echoed: List<Line>, query: String, apps: List<App>): State =
-    when (val resolution = resolveApp(query, apps, state.config)) {
-        Resolution.NotFound -> state.withHistory(echoed + error("not found: $query"))
+    when (val resolution = resolveApp(query, apps, state.config, state.cwd)) {
+        Resolution.NotFound -> state.withHistory(echoed + error(notFoundMessage(query, apps, state)))
         is Resolution.Found -> state.withHistory(echoed + output("starting ${resolution.app.name}"))
             .copy(effect = Effect.Launch(resolution.app))
     }
+
+private fun notFoundMessage(query: String, apps: List<App>, state: State): String {
+    val hidden = foundApp(resolveApp(query, apps, state.config, state.cwd, Visibility.Hidden))
+    if (hidden == null || query.trim().startsWith(".")) return "not found: $query"
+    return "${hidden.name} is hidden: open .${hidden.name} or unhide ${hidden.name}"
+}
 
 private fun finishLaunch(state: State, event: Event.LaunchFinished): State {
     val cleared = state.copy(effect = null)

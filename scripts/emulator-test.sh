@@ -35,13 +35,38 @@ for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
     [ -n "$center" ] || return 1
     "$adb" shell input tap $center
 }
+declare -A key_centers=()
+load_keys() {
+    local id x y
+    while read -r id x y; do
+        key_centers["$id"]="$x $y"
+    done < <(ui_dump | python3 -I -c '
+import re, sys
+for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
+    match = re.search(r"resource-id=\"(key-[^\"]*)\"", node)
+    if match:
+        left, top, right, bottom = map(int, re.findall(r"\d+", re.search(r"bounds=\"([^\"]*)\"", node).group(1)))
+        print(match.group(1), (left + right) // 2, (top + bottom) // 2)
+')
+}
+tap_key() {
+    [ "${#key_centers[@]}" -gt 0 ] || load_keys
+    local center="${key_centers[$1]:-}"
+    [ -n "$center" ] || { tap_node resource-id "$1"; return; }
+    "$adb" shell input tap $center
+}
 tap_keys() {
     local word="$1" i char
     for ((i = 0; i < ${#word}; i++)); do
         char="${word:$i:1}"
         [ "$char" = " " ] && char="space"
-        tap_node resource-id "key-$char"
+        tap_key "key-$char"
     done
+}
+enter_on_screen() {
+    tap_keys "$1"
+    tap_key "key-enter"
+    sleep 1.5
 }
 type_line() {
     "$adb" shell input text "$(printf '%s' "$1" | sed 's/ /%s/g')"
@@ -50,7 +75,12 @@ type_line() {
 }
 go_home() {
     "$adb" shell input keyevent KEYCODE_HOME
-    sleep 2
+    sleep 1
+    for _ in $(seq 1 20); do
+        ui_has 'resource-id="key-enter"' && break
+        sleep 0.5
+    done
+    sleep 1.5
 }
 wait_boot() {
     "$adb" wait-for-device
@@ -81,7 +111,7 @@ sleep 2
 ui_has "not the default home app yet" && pass "declining the popup prints a hint" || fail "no hint after declining popup"
 
 tap_keys "home"
-tap_node resource-id "key-enter"
+tap_key "key-enter"
 sleep 2
 resumed | grep -q "permissioncontroller" && pass "home command reopens the popup" || fail "home command did not open popup"
 tap_node text "Term Launcher" || true
@@ -97,21 +127,28 @@ resumed | grep -q "$package" && pass "HOME shows the launcher" || fail "HOME doe
 system_keyboard_shown && fail "system keyboard is showing" || pass "system keyboard stays hidden"
 ui_has 'resource-id="key-enter"' && pass "terminal keyboard is visible" || fail "terminal keyboard missing"
 
+enter_on_screen "ls"
+ui_has '(all hidden: ls -a shows them' && pass "all apps hidden by default" || fail "apps not hidden by default"
+enter_on_screen "settings"
+ui_has 'settings is hidden: open .settings' && pass "hidden app needs a dot" || fail "no dot hint for hidden app"
+enter_on_screen "unhide *"
+enter_on_screen "clear"
+
 tap_keys "ls"
-tap_node resource-id "key-enter"
+tap_key "key-enter"
 sleep 1.5
 shot 03-ls-on-screen-keys
 ui_has "settings" && pass "on-screen keys type and run ls" || fail "on-screen keys did not run ls"
 
 tap_keys "oepn"
-tap_node resource-id "key-backspace"
-tap_node resource-id "key-backspace"
-tap_node resource-id "key-backspace"
+tap_key "key-backspace"
+tap_key "key-backspace"
+tap_key "key-backspace"
 tap_keys "pen set"
-tap_node resource-id "key-tab"
+tap_key "key-tab"
 sleep 1
 ui_has 'text="open settings"' && pass "backspace + tab on screen keys -> open settings" || fail "backspace/tab on screen keys failed"
-tap_node resource-id "key-enter"
+tap_key "key-enter"
 sleep 2
 resumed | grep -q "com.android.settings" && pass "enter launches Settings" || fail "enter did not launch Settings"
 "$adb" shell input keyevent KEYCODE_BACK
@@ -126,11 +163,6 @@ ui_has "not found: nope" && pass "hardware keys type commands" || fail "hardware
 type_line "clear"
 ui_has 'resource-id="key-z"' && ui_has 'resource-id="key-ü"' && ui_has 'resource-id="key-ß"' \
     && pass "keyboard is German QWERTZ with umlauts" || fail "QWERTZ/umlaut keys missing"
-enter_on_screen() {
-    tap_keys "$1"
-    tap_node resource-id "key-enter"
-    sleep 1.5
-}
 enter_on_screen "mkdir tools"
 enter_on_screen "mv sett* c*r tools"
 enter_on_screen "ls"
@@ -143,19 +175,40 @@ enter_on_screen "ls"
 ui_has 'clock' && fail "hidden app still in ls" || pass "hide removes app from ls"
 enter_on_screen "ls -a"
 ui_has '\.clock' && pass "ls -a shows hidden app as .clock" || fail "ls -a misses hidden app"
+enter_on_screen "mv .clock tools"
+enter_on_screen "ls -a tools"
+ui_has 'text="calendar  \.clock  settings"' && pass "mv moves a hidden app into a folder" || fail "mv of hidden app failed"
+enter_on_screen ".clock"
+resumed | grep -qi "deskclock" && pass "open .clock launches hidden app" || fail ".clock did not launch"
+go_home
+enter_on_screen "clear"
+tap_keys "open c"
+tap_key "key-tab"
+sleep 1
+ui_has 'text="calendar  camera  contacts"' && ui_has 'text="open c"' && pass "tab lists options when ambiguous" || fail "tab ambiguity listing wrong"
+tap_keys "o"
+tap_key "key-tab"
+sleep 1
+ui_has 'text="open contacts"' && pass "tab completes once unique" || fail "tab did not complete contacts"
+tap_key "key-backspace"
+for _ in $(seq 1 12); do tap_key "key-backspace"; done
 enter_on_screen "cd tools"
+enter_on_screen "open sett"
+resumed | grep -q "com.android.settings" && pass "open works inside a folder" || fail "open inside folder failed"
+go_home
 ui_has 'text="~/tools \$ "' && pass "cd changes the prompt" || fail "prompt did not change after cd"
 enter_on_screen "ls ."
 shot 04b-folders
-ui_has 'text="calendar  settings"' && pass "ls . lists current folder" || fail "ls . wrong"
+ui_has 'text="calendar  settings"' && pass "ls . lists current folder (hidden excluded)" || fail "ls . wrong"
 enter_on_screen "cd .."
 "$adb" shell am force-stop "$package"
 go_home
 enter_on_screen "ls *"
 ui_has 'tools/settings' && ui_has 'text="~ \$ ls \*"' && pass "folders survive restart, ls * shows paths" || fail "config lost after restart"
-enter_on_screen "ls -a"
+enter_on_screen "ls -a tools"
 ui_has '\.clock' && pass "hidden apps survive restart" || fail "hidden lost after restart"
 enter_on_screen "unhide clock"
+enter_on_screen "mv clock ~"
 
 type_line "clo"
 sleep 1

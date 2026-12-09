@@ -6,10 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShellTest {
-    private fun typed(input: String, state: State = State()): State =
+    private fun typed(input: String, state: State): State =
         reduce(reduce(state, Event.Typed(input)), Event.Submitted(testApps))
 
-    private fun session(vararg inputs: String): State = inputs.fold(State()) { state, input -> typed(input, state) }
+    private fun session(vararg inputs: String, start: State = visibleState): State =
+        inputs.fold(start) { state, input -> typed(input, state) }
+
+    private fun hiddenSession(vararg inputs: String): State = session(*inputs, start = State())
 
     private fun lastText(state: State): String = state.history.last().text
 
@@ -26,18 +29,36 @@ class ShellTest {
         assertEquals("chat", state.config.placement[signal.key])
     }
 
-    @Test fun mvGlobMovesSeveral() =
-        assertEquals("signal  spotify", lastText(session("mkdir s", "mv s* s", "ls s/")))
+    @Test fun mvIntoFolderWithSlash() = assertEquals("chat", session("mkdir chat", "mv signal chat/").config.placement[signal.key])
+
+    @Test fun mvIntoFolderWithTildePath() = assertEquals("chat", session("mkdir chat", "mv signal ~/chat").config.placement[signal.key])
+
+    @Test fun mvGlobMovesSeveral() = assertEquals("signal  spotify", lastText(session("mkdir s", "mv s* s", "ls s/")))
 
     @Test fun mvToMissingFolderFails() =
         assertEquals("mv: no such folder: nope (mkdir it first)", lastText(session("mv signal nope")))
 
-    @Test fun mvBackToRoot() =
-        assertNull(session("mkdir chat", "mv signal chat", "mv signal ~").config.placement[signal.key])
+    @Test fun mvBackToRoot() = assertNull(session("mkdir chat", "mv signal chat", "mv signal ~").config.placement[signal.key])
+
+    @Test fun mvHiddenAppWithDot() =
+        assertEquals("chat", hiddenSession("mkdir chat", "mv .signal chat").config.placement[signal.key])
+
+    @Test fun mvHiddenAppWithoutDot() =
+        assertEquals("chat", hiddenSession("mkdir chat", "mv signal chat").config.placement[signal.key])
+
+    @Test fun mvHiddenGlobNeedsDot() {
+        assertEquals("mv: not found: s*", lastText(hiddenSession("mkdir chat", "mv s* chat")))
+        assertEquals(2, hiddenSession("mkdir chat", "mv .s* chat").config.placement.size)
+    }
+
+    @Test fun mvByFolderPath() =
+        assertNull(session("mkdir chat", "mv signal chat", "mv chat/signal ~").config.placement[signal.key])
 
     @Test fun lsFolderFilters() = assertEquals("signal", lastText(session("mkdir chat", "mv signal chat", "ls chat")))
 
     @Test fun lsEmptyFolder() = assertEquals("(empty)", lastText(session("mkdir chat", "ls chat")))
+
+    @Test fun lsAllHiddenGivesHint() = assertEquals("(all hidden: ls -a shows them, unhide <app>)", lastText(hiddenSession("ls")))
 
     @Test fun lsStarListsAllWithPaths() = assertEquals(
         "file  files  google-maps  chat/signal  spotify",
@@ -45,6 +66,11 @@ class ShellTest {
     )
 
     @Test fun lsGlobFilters() = assertEquals("signal  spotify", lastText(session("ls s*")))
+
+    @Test fun lsLongShowsPackages() {
+        val lines = session("ls -l s*").history.takeLast(2).map { it.text }
+        assertEquals(listOf("signal   org.thoughtcrime.securesms", "spotify  com.spotify.music"), lines)
+    }
 
     @Test fun lsDotIsCurrentFolder() =
         assertEquals("signal", lastText(session("mkdir chat", "mv signal chat", "cd chat", "ls .")))
@@ -61,6 +87,12 @@ class ShellTest {
 
     @Test fun cdMissingFolder() = assertEquals("cd: no such folder: nope", lastText(session("cd nope")))
 
+    @Test fun openInsideFolder() =
+        assertEquals(Effect.Launch(signal), session("mkdir chat", "mv signal chat", "cd chat", "open signal").effect)
+
+    @Test fun openInsideFolderPrefersLocalApp() =
+        assertEquals(Effect.Launch(spotify), session("mkdir m", "mv spotify m", "cd m", "s").effect)
+
     @Test fun rmdirMovesAppsBackAndLeaves() {
         val state = session("mkdir chat", "mv signal chat", "cd chat", "rmdir chat")
         assertEquals("removed chat/, 1 apps moved to ~", lastText(state))
@@ -73,23 +105,28 @@ class ShellTest {
     @Test fun lsAllShowsHiddenAsDotfile() =
         assertEquals("file  files  google-maps  .signal  spotify", lastText(session("hide signal", "ls -a")))
 
-    @Test fun hiddenAppNotOpenedByPrefix() =
-        assertEquals(Effect.Launch(spotify), session("hide signal", "s").effect)
+    @Test fun hiddenAppNotOpenedWithoutDot() {
+        val state = hiddenSession("signal")
+        assertNull(state.effect)
+        assertEquals("signal is hidden: open .signal or unhide signal", lastText(state))
+    }
 
-    @Test fun hiddenAppOpenedByExactName() =
-        assertEquals(Effect.Launch(signal), session("hide signal", "signal").effect)
+    @Test fun hiddenAppOpenedWithDot() = assertEquals(Effect.Launch(signal), hiddenSession(".signal").effect)
 
-    @Test fun unhideRestores() =
-        assertEquals("file  files  google-maps  signal  spotify", lastText(session("hide signal", "unhide signal", "ls")))
+    @Test fun unhideRestores() = assertEquals("signal", lastText(hiddenSession("unhide signal", "ls")))
+
+    @Test fun unhideAcceptsDot() = assertEquals("signal", lastText(hiddenSession("unhide .signal", "ls")))
+
+    @Test fun unhideStarShowsAll() =
+        assertEquals("file  files  google-maps  signal  spotify", lastText(hiddenSession("unhide *", "ls")))
 
     @Test fun hideGlob() = assertEquals("google-maps  signal  spotify", lastText(session("hide fil*", "ls")))
 
     @Test fun hideMissing() = assertEquals("hide: not found: xyz", lastText(session("hide xyz")))
 
-    @Test fun tabCompletesFolderForCd() = assertEquals("cd chat", reduce(session("mkdir chat").copy(input = "cd ch"), Event.Completed(testApps)).input)
-
-    @Test fun tabCompletesHiddenForUnhide() =
-        assertEquals("unhide signal", reduce(session("hide signal").copy(input = "unhide s"), Event.Completed(testApps)).input)
-
-    @Test fun tabCompletesCommandName() = assertEquals("mkdir", reduce(State(input = "mk"), Event.Completed(testApps)).input)
+    @Test fun tabListsAmbiguousOptions() {
+        val state = reduce(visibleState.copy(input = "open s"), Event.Completed(testApps))
+        assertEquals("open s", state.input)
+        assertEquals("signal  spotify", lastText(state))
+    }
 }

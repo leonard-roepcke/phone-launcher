@@ -3,6 +3,7 @@ package io.github.leonardroepcke.launcher.android
 import android.content.Context
 import android.content.Intent
 import io.github.leonardroepcke.launcher.core.App
+import io.github.leonardroepcke.launcher.core.withUniqueNames
 
 fun loadApps(context: Context): List<App> {
     val packageManager = context.packageManager
@@ -16,4 +17,5 @@ fun loadApps(context: Context): List<App> {
             )
         }
         .filter { it.packageName != context.packageName }
+        .let(::withUniqueNames)
 }

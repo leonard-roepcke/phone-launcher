@@ -58,32 +58,44 @@ private fun move(command: Command.Mv, apps: List<App>, config: Config, cwd: Stri
     val folder = resolveFolder(command.destination, config, cwd)
         ?: return Outcome(listOf(error("mv: no such folder: ${command.destination} (mkdir it first)")), config, cwd)
     val destination = folder.name
-    val (found, missing) = expand(command.sources, pool = apps)
+    val (found, missing) = expand(command.sources, apps, config, cwd, visibility = null)
     val placement = found.fold(config.placement) { current, app ->
         if (destination == null) current - app.key else current + (app.key to destination)
     }
     val target = if (destination == null) "~" else "$destination/"
-    val lines = missing.map { error("mv: not found: $it") } + found.map { output("${it.name} -> $target") }
+    val lines = missing.map { error("mv: not found: $it") } +
+        found.map { output("${displayName(it, config)} -> $target") }
     return Outcome(lines, config.copy(placement = placement), cwd)
 }
 
 private fun setHidden(patterns: List<String>, apps: List<App>, config: Config, cwd: String?, hide: Boolean): Outcome {
-    val pool = apps.filter { isHidden(config, it) != hide }
-    val (found, missing) = expand(patterns, pool)
+    val visibility = if (hide) Visibility.Visible else Visibility.Hidden
+    val (found, missing) = expand(patterns, apps, config, cwd, visibility)
     val keys = found.map { it.key }.toSet()
-    val hidden = if (hide) config.hidden + keys else config.hidden - keys
+    val shown = if (hide) config.shown - keys else config.shown + keys
     val verb = if (hide) "hidden" else "visible"
     val command = if (hide) "hide" else "unhide"
     val lines = missing.map { error("$command: not found: $it") } + found.map { output("$verb: ${it.name}") }
-    return Outcome(lines, config.copy(hidden = hidden), cwd)
+    return Outcome(lines, config.copy(shown = shown), cwd)
 }
 
-fun expand(patterns: List<String>, pool: List<App>): Pair<List<App>, List<String>> {
+fun expand(
+    patterns: List<String>,
+    apps: List<App>,
+    config: Config,
+    cwd: String?,
+    visibility: Visibility?,
+): Pair<List<App>, List<String>> {
     val results = patterns.map { pattern ->
         val matches = if (isGlob(pattern)) {
-            sortedByName(pool).filter { globMatches(pattern, it.name) }
+            val wanted = visibility ?: if (pattern.startsWith(".")) Visibility.Hidden else Visibility.Visible
+            sortedByName(apps)
+                .filter { visibilityOf(config, it) == wanted }
+                .filter { globMatches(pattern.removePrefix("."), it.name) }
         } else {
-            listOfNotNull((resolveApp(pattern, pool) as? Resolution.Found)?.app)
+            val direct = foundApp(resolveApp(pattern, apps, config, cwd, visibility))
+            val anyVisibility = direct ?: if (visibility == null) foundApp(resolveApp(pattern, apps, config, cwd, Visibility.Hidden)) else null
+            listOfNotNull(anyVisibility)
         }
         pattern to matches
     }

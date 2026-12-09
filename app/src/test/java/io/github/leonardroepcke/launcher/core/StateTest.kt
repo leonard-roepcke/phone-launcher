@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StateTest {
-    private fun submitted(input: String, state: State = State()): State =
+    private fun submitted(input: String, state: State = visibleState): State =
         reduce(reduce(state, Event.Typed(input)), Event.Submitted(testApps))
 
     @Test fun typingSetsInput() = assertEquals("ab", reduce(State(), Event.Typed("ab")).input)
@@ -52,7 +52,7 @@ class StateTest {
     }
 
     @Test fun tabCompletesInput() =
-        assertEquals("open signal", reduce(State(input = "open si"), Event.Completed(testApps)).input)
+        assertEquals("open signal", reduce(visibleState.copy(input = "open si"), Event.Completed(testApps)).input)
 
     @Test fun homeCommandRequestsHomeRole() = assertEquals(Effect.RequestHome, submitted("home").effect)
 
@@ -70,7 +70,7 @@ class StateTest {
     )
 
     @Test fun historyIsCapped() {
-        val full = State(history = List(maxHistory) { Line("x", LineKind.Output) })
+        val full = visibleState.copy(history = List(maxHistory) { Line("x", LineKind.Output) })
         assertEquals(maxHistory, submitted("ls", full).history.size)
     }
 }

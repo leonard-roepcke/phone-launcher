@@ -8,7 +8,7 @@ import org.junit.Test
 class ConfigTest {
     private val config = Config(
         folders = setOf("chat", "music"),
-        hidden = setOf(maps.key),
+        shown = setOf(maps.key),
         placement = mapOf(signal.key to "chat", spotify.key to "music"),
     )
 

@@ -22,10 +22,14 @@ echo no | JAVA_HOME=$(mise where java) $sdk/cmdline-tools/latest/bin/avdmanager 
    It reinstalls fresh, then checks: default-home popup on first start, CANCEL prints a hint, `home` reopens it,
    accepting makes it default + prints confirmation, system IME hidden, terminal keyboard typing (tap by resource-id
    `key-<char>`, `key-tab`, `key-backspace`, `key-enter`), hardware keys, Back/kill from an app returns to the launcher,
-   QWERTZ/umlaut keys, folders (`mkdir`, `mv` with globs, `ls <folder>`, `cd`, `ls .`, `ls *`), `hide` + `ls -a`,
+   all apps hidden by default (+ dot hint, `unhide *`), bash-like tab options, `mv .clock tools`, `.clock` launch,
+   `open` inside a folder, QWERTZ/umlaut keys, folders (`mkdir`, `mv` with globs, `ls <folder>`, `cd`, `ls .`, `ls *`), `hide` + `ls -a`,
    config surviving a force-stop. Lines containing `*`, `.`, `/` must be typed with on-screen keys (`enter_on_screen`),
    because `adb shell input text` goes through the device shell, which would expand `*`. Prefix launch (`clo` → Clock; the emulator Camera crashes on its own, don't use it), restart after force-stop,
    no crashes, still home after reboot (`SKIP_REBOOT=1` to skip).
+   A full run takes ~10 min: run it in the background with output to a log file (tool calls time out at 10 min).
+   Key coordinates are cached once (`load_keys`); `go_home` waits for the keyboard plus 1.5 s, because a cold-started
+   launcher shows its keys slightly before it accepts taps.
 4. Must print `ALL PASSED`. Test debug and the signed release APK (R8). If a run fails broadly, a leftover system
    dialog from manual poking is the usual cause: press Back and rerun.
 5. Look at the screenshots (`Read` the PNGs) for layout problems: wrapped lines, overlap with the keyboard, status line.

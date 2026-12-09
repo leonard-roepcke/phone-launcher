@@ -1,7 +1,11 @@
 package io.github.leonardroepcke.launcher.core
 
-data class App(val label: String, val packageName: String, val activityName: String) {
-    val name: String = commandName(label)
+data class App(
+    val label: String,
+    val packageName: String,
+    val activityName: String,
+    val name: String = commandName(label),
+) {
     val key: String = "$packageName/$activityName"
 }
 
@@ -15,35 +19,54 @@ fun commandName(label: String): String =
 
 fun sortedByName(apps: List<App>): List<App> = apps.sortedWith(compareBy({ it.name }, { it.packageName }))
 
-fun resolveApp(query: String, apps: List<App>, config: Config = Config()): Resolution {
-    val wanted = commandName(query)
-    if (wanted.isEmpty()) return Resolution.NotFound
-    val sorted = sortedByName(apps)
-    val exact = sorted.firstOrNull { it.name == wanted }
-    val match = exact ?: sorted.firstOrNull { it.name.startsWith(wanted) && !isHidden(config, it) }
+fun withUniqueNames(apps: List<App>): List<App> {
+    val ordered = apps.sortedWith(compareBy({ commandName(it.label) }, { it.packageName }, { it.activityName }))
+    val named = ordered.fold(Pair(emptyList<App>(), emptySet<String>())) { (done, taken), app ->
+        val base = commandName(app.label)
+        val name = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base-$it" }.first { it !in taken }
+        Pair(done + app.copy(name = name), taken + name)
+    }
+    return named.first
+}
+
+fun displayName(app: App, config: Config): String = if (isHidden(config, app)) ".${app.name}" else app.name
+
+data class NameQuery(val folder: FolderRef?, val visibility: Visibility, val name: String)
+
+fun parseNameQuery(raw: String, config: Config, cwd: String?): NameQuery? {
+    val text = raw.trim()
+    val slash = text.lastIndexOf('/')
+    val folder = when {
+        slash < 0 -> null
+        text.startsWith("./") && slash == 1 -> FolderRef(cwd)
+        else -> resolveFolder(text.substring(0, slash).ifEmpty { "~" }, config, cwd) ?: return null
+    }
+    val last = text.substring(slash + 1)
+    val visibility = if (last.startsWith(".")) Visibility.Hidden else Visibility.Visible
+    return NameQuery(folder, visibility, commandName(last.removePrefix(".")))
+}
+
+fun resolveApp(
+    query: String,
+    apps: List<App>,
+    config: Config,
+    cwd: String? = null,
+    visibility: Visibility? = null,
+): Resolution {
+    val parsed = parseNameQuery(query, config, cwd) ?: return Resolution.NotFound
+    if (parsed.name.isEmpty()) return Resolution.NotFound
+    val wanted = visibility ?: parsed.visibility
+    val pool = sortedByName(apps)
+        .filter { visibilityOf(config, it) == wanted }
+        .filter { parsed.folder == null || folderOf(config, it) == parsed.folder.name }
+    val local = pool.filter { folderOf(config, it) == cwd }
+    val match = local.named(parsed.name) ?: pool.named(parsed.name)
+        ?: local.prefixed(parsed.name) ?: pool.prefixed(parsed.name)
     return if (match == null) Resolution.NotFound else Resolution.Found(match)
 }
 
-fun complete(input: String, apps: List<App>, config: Config = Config()): String {
-    if (input.isBlank() || input.endsWith(" ")) return input
-    val words = input.trimStart().split(Regex("\\s+"))
-    val prefix = words.last().lowercase()
-    val candidates = completionCandidates(words, apps, config)
-    val match = candidates.firstOrNull { it == prefix } ?: candidates.firstOrNull { it.startsWith(prefix) } ?: return input
-    return (words.dropLast(1) + match).joinToString(" ")
-}
+private fun List<App>.named(name: String): App? = firstOrNull { it.name == name }
 
-private fun completionCandidates(words: List<String>, apps: List<App>, config: Config): List<String> {
-    val visible = apps.filterNot { isHidden(config, it) }.map { it.name }
-    val hidden = apps.filter { isHidden(config, it) }.map { it.name }
-    val folders = config.folders.toList()
-    val candidates = when (words.first().lowercase()) {
-        "cd", "rmdir" -> folders
-        "unhide" -> hidden
-        "hide", "open" -> visible
-        "ls", "mv" -> folders + visible
-        else -> commandNames + visible
-    }
-    val pool = if (words.size == 1) commandNames + visible else candidates
-    return pool.distinct().sorted()
-}
+private fun List<App>.prefixed(name: String): App? = firstOrNull { it.name.startsWith(name) }
+
+fun foundApp(resolution: Resolution): App? = (resolution as? Resolution.Found)?.app

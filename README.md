@@ -18,10 +18,12 @@ $ open sig       ([tab] → open signal)
 |---|---|
 | `ls` | list folders (`games/`) and apps in the current folder |
 | `ls -a` | also show hidden apps (as `.name`, like dotfiles) |
+| `ls -l` | one app per line with its package name (tells apart apps with the same name) |
 | `ls <folder>` | filter: only the apps in that folder |
 | `ls *`, `ls s*`, `ls ?ail` | every app matching the pattern, across all folders, with its path |
 | `ls .` / `ls ~` | current folder / top level |
 | `open <name>` | launch an app by name or prefix (`open sp` → spotify) |
+| `open .<name>` | launch a hidden app (hidden apps need the leading dot) |
 | `<name>` | same as `open <name>` |
 | `cd <folder>`, `cd ..` | enter a folder / go back; the prompt shows where you are (`~/games $`) |
 | `mkdir <folder>` | create a folder (category) |
@@ -32,7 +34,11 @@ $ open sig       ([tab] → open signal)
 | `help` | show the commands |
 | `clear` | clear the screen |
 
-Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). If a prefix matches several apps, the alphabetically first one wins. Hidden apps still open by their exact name, but not by prefix. Press `tab` to complete commands, apps and folders. Folders and hidden apps are saved across restarts.
+**All apps start hidden**: you pick what shows up with `unhide <app>` (or `unhide *` for everything). Hidden apps are like dotfiles: `ls -a` shows them as `.name`, and you open or move them with the dot (`.camera`, `mv .camera tools`).
+
+Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). Apps with the same label get numbered: `clock`, `clock-2` (`ls -l` shows which package is which). If a prefix matches several apps, apps in the current folder win, then the alphabetically first. Paths work too: `open tools/settings`, `mv tools/settings ~`, `./name`.
+
+`tab` works like in a shell: one match completes it, several matches complete up to where they differ, and pressing tab again lists the options. Folders and hidden apps are saved across restarts.
 
 The launcher has its own minimal German (QWERTZ) terminal keyboard with ä ö ü ß and a symbol row `- . * / ~`; the system keyboard never pops up. Hardware keyboards work too.
 

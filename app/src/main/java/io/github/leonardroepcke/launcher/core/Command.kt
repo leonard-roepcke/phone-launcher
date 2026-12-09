@@ -5,7 +5,7 @@ sealed interface Command {
     data object Help : Command
     data object Clear : Command
     data object Home : Command
-    data class Ls(val showHidden: Boolean, val targets: List<String>) : Command
+    data class Ls(val showHidden: Boolean, val targets: List<String>, val long: Boolean = false) : Command
     data class Cd(val target: String?) : Command
     data class Mkdir(val names: List<String>) : Command
     data class Rmdir(val names: List<String>) : Command
@@ -44,6 +44,6 @@ private fun needs(arguments: List<String>, usage: String, build: (List<String>) 
 private fun parseLs(arguments: List<String>): Command {
     val (flags, targets) = arguments.partition { it.startsWith("-") && it.length > 1 }
     val letters = flags.joinToString("") { it.drop(1) }
-    if (letters.any { it != 'a' && it != 'l' }) return Command.Usage("usage: ls [-a] [folder|pattern]...")
-    return Command.Ls(showHidden = 'a' in letters, targets = targets)
+    if (letters.any { it != 'a' && it != 'l' }) return Command.Usage("usage: ls [-al] [folder|pattern]...")
+    return Command.Ls(showHidden = 'a' in letters, targets = targets, long = 'l' in letters)
 }

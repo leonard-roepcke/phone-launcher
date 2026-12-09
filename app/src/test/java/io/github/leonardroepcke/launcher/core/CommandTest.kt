@@ -12,7 +12,7 @@ class CommandTest {
     @Test fun lsAllFlag() = assertEquals(Command.Ls(showHidden = true, targets = emptyList()), parse("ls -a"))
 
     @Test fun lsCombinedFlagsAndTargets() =
-        assertEquals(Command.Ls(showHidden = true, targets = listOf("games", "s*")), parse("ls -la games s*"))
+        assertEquals(Command.Ls(showHidden = true, targets = listOf("games", "s*"), long = true), parse("ls -la games s*"))
 
     @Test fun lsUnknownFlagIsUsage() = assertTrue(parse("ls -x") is Command.Usage)
 
