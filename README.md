@@ -1,0 +1,59 @@
+# Term Launcher
+
+A minimal Android home screen that looks like a terminal. Type a command, launch an app.
+
+<img src="docs/screenshot.png" width="300" alt="Term Launcher showing ls output">
+
+```
+ 14:32  Tue 08.12.2026  bat 78%
+────────────────────────────────
+$ ls
+camera  firefox  signal  spotify ...
+$ open sig       ([tab] → open signal)
+```
+
+## Commands
+
+| Command | Effect |
+|---|---|
+| `ls` | list installed apps |
+| `open <name>` | launch an app by name or prefix (`open sp` → spotify) |
+| `<name>` | same as `open <name>` |
+| `help` | show the commands |
+| `clear` | clear the screen |
+
+Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). If a prefix matches several apps, the alphabetically first one wins. Tap `[tab]` (or press Tab on a hardware keyboard) to complete a name.
+
+## Install
+
+1. On the phone, open the [latest release](../../releases/latest) and download `term-launcher-vX.Y.Z.apk`.
+2. Open the file and allow installing from your browser when asked.
+3. Press Home and pick **Term Launcher**, then choose **Always**.
+   On Huawei/EMUI: Settings → Apps → Default apps → Launcher → Term Launcher.
+
+To go back, pick your old launcher in the same setting.
+
+Requires Android 10 (API 29) or newer. Tested on an API 29 emulator; built for a Huawei P30 Pro.
+
+## Build
+
+Command line only, no Android Studio needed. Needs JDK 21 and the Android SDK (`platforms;android-37.2`).
+
+```bash
+./gradlew test assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+End-to-end test in a headless API 29 emulator: see `.claude/skills/emulator-test/SKILL.md` and `scripts/emulator-test.sh`.
+
+Releases: pushing a tag `vX.Y.Z` makes GitHub Actions build a signed APK and attach it to a GitHub Release.
+
+## Layout
+
+- `core/` pure Kotlin, no Android imports: command parsing, app resolution, state reducer, status line. Unit-tested on the JVM.
+- `android/` the edges: querying installed apps, launching intents, reading the battery.
+- `ui/` and `MainActivity.kt` Jetpack Compose UI and the HOME activity.
+
+## License
+
+MIT
