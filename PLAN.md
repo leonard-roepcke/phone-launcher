@@ -63,6 +63,14 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 
 ## Decisions
 - Prefix with several matches: always pick the alphabetically first match (`open s` → `signal`). So `resolveApp` returns `Found` or `NotFound`; there is no `Ambiguous`.
+- App names are the label lowercased, spaces → `-` (`Google Maps` → `google-maps`); `open google maps` also works. An exact name beats a longer prefix match (`file` vs `files`).
+- Any unknown first word is treated as an app name; `open` without a name prints a usage hint.
+- Enter on an empty line just echoes `$` like a shell. History is capped at 500 lines.
+- Phone keyboards have no Tab, so there is a tappable `[tab]` button at the end of the input line; hardware Tab works too.
+- Back does nothing on the home screen. Tapping anywhere refocuses the input and reopens the keyboard.
+- The launcher hides itself from `ls`.
+- Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.
+- Release signing key lives outside the repo at `~/.android/keystores/phone-launcher.jks` (+ `.env` with passwords) and as GitHub secrets. Losing it means users must uninstall before updating.
 
 ## Verification
 - `./gradlew test` runs the pure core tests: parse cases, prefix and ambiguity resolution, and reducer transitions.
