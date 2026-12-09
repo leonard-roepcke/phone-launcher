@@ -52,13 +52,15 @@ fun resolveApp(
     config: Config,
     cwd: String? = null,
     visibility: Visibility? = null,
+    onlyHere: Boolean = false,
 ): Resolution {
     val parsed = parseNameQuery(query, config, cwd) ?: return Resolution.NotFound
     if (parsed.name.isEmpty()) return Resolution.NotFound
     val wanted = visibility ?: parsed.visibility
+    val folder = parsed.folder ?: if (onlyHere) FolderRef(cwd) else null
     val pool = sortedByName(apps)
         .filter { visibilityOf(config, it) == wanted }
-        .filter { parsed.folder == null || folderOf(config, it) == parsed.folder.name }
+        .filter { folder == null || folderOf(config, it) == folder.name }
     val local = pool.filter { folderOf(config, it) == cwd }
     val match = local.named(parsed.name) ?: pool.named(parsed.name)
         ?: local.prefixed(parsed.name) ?: pool.prefixed(parsed.name)

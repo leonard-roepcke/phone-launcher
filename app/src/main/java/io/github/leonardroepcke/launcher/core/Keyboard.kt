@@ -11,12 +11,17 @@ sealed interface Key {
 private fun characters(row: String): List<Key> = row.map { Key.Character(it) }
 
 val keyboardRows: List<List<Key>> = listOf(
-    characters("1234567890ß"),
-    characters("qwertzuiopü"),
-    characters("asdfghjklöä"),
+    characters("1234567890"),
+    characters("qwertzuiop"),
+    characters("asdfghjkl"),
     listOf(Key.Tab) + characters("yxcvbnm") + Key.Backspace,
     characters("-.*/~") + Key.Space + Key.Enter,
 )
+
+private val longPressAlternatives = mapOf('a' to 'ä', 'o' to 'ö', 'u' to 'ü', 's' to 'ß')
+
+fun longPressAlternative(key: Key): Key? =
+    (key as? Key.Character)?.let { longPressAlternatives[it.char] }?.let { Key.Character(it) }
 
 fun keyLabel(key: Key): String = when (key) {
     is Key.Character -> key.char.toString()

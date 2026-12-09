@@ -126,6 +126,8 @@ go_home
 resumed | grep -q "$package" && pass "HOME shows the launcher" || fail "HOME does not show the launcher"
 system_keyboard_shown && fail "system keyboard is showing" || pass "system keyboard stays hidden"
 ui_has 'resource-id="key-enter"' && pass "terminal keyboard is visible" || fail "terminal keyboard missing"
+status_bar_hidden() { "$adb" shell dumpsys window | grep -q "mTopIsFullscreen=true"; }
+status_bar_hidden && pass "status bar hidden on the home screen" || fail "status bar visible on home screen"
 
 enter_on_screen "ls"
 ui_has '(all hidden: ls -a shows them' && pass "all apps hidden by default" || fail "apps not hidden by default"
@@ -151,9 +153,14 @@ ui_has 'text="open settings"' && pass "backspace + tab on screen keys -> open se
 tap_key "key-enter"
 sleep 2
 resumed | grep -q "com.android.settings" && pass "enter launches Settings" || fail "enter did not launch Settings"
+status_bar_hidden && fail "status bar hidden inside other apps" || pass "other apps keep their status bar"
+"$adb" shell am kill "$package"
+sleep 1
 "$adb" shell input keyevent KEYCODE_BACK
-sleep 2
+go_home
 resumed | grep -q "$package" && pass "closing an app with BACK returns to the launcher" || fail "BACK from app did not return to launcher"
+ui_has 'text="~ \$ open settings"' && ui_has 'text="starting settings"' \
+    && pass "history survives leaving and the launcher being killed" || fail "history lost after returning"
 
 type_line "help"
 type_line "nope"
@@ -161,8 +168,20 @@ shot 04-help-and-error
 ui_has "not found: nope" && pass "hardware keys type commands" || fail "hardware key input failed"
 
 type_line "clear"
-ui_has 'resource-id="key-z"' && ui_has 'resource-id="key-ü"' && ui_has 'resource-id="key-ß"' \
-    && pass "keyboard is German QWERTZ with umlauts" || fail "QWERTZ/umlaut keys missing"
+ui_has 'resource-id="key-z"' && ui_has 'resource-id="key-y"' && ! ui_has 'resource-id="key-ü"' \
+    && pass "keyboard is QWERTZ without umlaut keys" || fail "keyboard layout wrong"
+long_press() {
+    [ "${#key_centers[@]}" -gt 0 ] || load_keys
+    local center="${key_centers[$1]}"
+    "$adb" shell input swipe $center $center 900
+}
+long_press key-a
+long_press key-o
+long_press key-u
+long_press key-s
+sleep 1
+ui_has 'text="äöüß"' && pass "long-press a/o/u/s types ä/ö/ü/ß" || fail "long-press umlauts failed"
+for _ in 1 2 3 4; do tap_key "key-backspace"; done
 enter_on_screen "mkdir tools"
 enter_on_screen "mv sett* c*r tools"
 enter_on_screen "ls"
@@ -179,13 +198,15 @@ enter_on_screen "mv .clock tools"
 enter_on_screen "ls -a tools"
 ui_has 'text="calendar  \.clock  settings"' && pass "mv moves a hidden app into a folder" || fail "mv of hidden app failed"
 enter_on_screen ".clock"
-resumed | grep -qi "deskclock" && pass "open .clock launches hidden app" || fail ".clock did not launch"
+ui_has 'clock is in tools/: open tools/.clock' && pass "open only sees the current folder" || fail "open reached into another folder"
+enter_on_screen "tools/.clock"
+resumed | grep -qi "deskclock" && pass "open tools/.clock launches hidden app by path" || fail "tools/.clock did not launch"
 go_home
 enter_on_screen "clear"
 tap_keys "open c"
 tap_key "key-tab"
 sleep 1
-ui_has 'text="calendar  camera  contacts"' && ui_has 'text="open c"' && pass "tab lists options when ambiguous" || fail "tab ambiguity listing wrong"
+ui_has 'text="camera  contacts"' && ui_has 'text="open c"' && pass "tab lists options when ambiguous" || fail "tab ambiguity listing wrong"
 tap_keys "o"
 tap_key "key-tab"
 sleep 1

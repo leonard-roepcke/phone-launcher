@@ -76,6 +76,10 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.4: duplicate labels get stable numbered names (`clock`, `clock-2`, ordered by package); `ls -l` shows package names to tell them apart.
 - v0.4: names accept paths: `folder/name`, `~/folder/name`, `./name`. Resolution order: exact in cwd, exact anywhere, prefix in cwd, prefix anywhere.
 - v0.4: tab is bash-like: complete to the longest common prefix; if no progress and several matches, print them. Folders complete with a trailing `/`.
+- v0.5: `open` (and bare names, and their tab completion) only resolve inside the current folder unless a path is given (`folder/x`, `~/x`); a miss elsewhere prints `x is in tools/: open tools/x`. `mv`/`hide`/`unhide`/`ls` stay global.
+- v0.5: history + cwd are saved to `filesDir/session.tsv` in `onStop` and restored in `onCreate`, so they survive app switches and process death (EMUI kills background launchers).
+- v0.5: the status bar is hidden while the launcher is shown (transient on swipe); other apps keep theirs.
+- v0.5: keyboard rows have at most 10 keys (52dp tall, 6–8dp gaps); ä ö ü ß are long-press on a o u s, shown as small hints on those keys.
 - Back does nothing on the home screen.
 - The launcher hides itself from `ls`.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.

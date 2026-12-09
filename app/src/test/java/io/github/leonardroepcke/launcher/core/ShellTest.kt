@@ -93,6 +93,37 @@ class ShellTest {
     @Test fun openInsideFolderPrefersLocalApp() =
         assertEquals(Effect.Launch(spotify), session("mkdir m", "mv spotify m", "cd m", "s").effect)
 
+    @Test fun openOnlySeesCurrentFolder() {
+        val state = session("mkdir chat", "mv signal chat", "signal")
+        assertNull(state.effect)
+        assertEquals("signal is in chat/: open chat/signal", lastText(state))
+    }
+
+    @Test fun openFromFolderDoesNotReachRoot() {
+        val state = session("mkdir chat", "cd chat", "spotify")
+        assertNull(state.effect)
+        assertEquals("spotify is in ~: open ~/spotify", lastText(state))
+    }
+
+    @Test fun openWithPathReachesOtherFolder() =
+        assertEquals(Effect.Launch(signal), session("mkdir chat", "mv signal chat", "open chat/signal").effect)
+
+    @Test fun openWithRootPathFromFolder() =
+        assertEquals(Effect.Launch(spotify), session("mkdir chat", "cd chat", "~/spotify").effect)
+
+    @Test fun openHiddenInOtherFolderShowsDotPath() =
+        assertEquals("signal is in chat/: open chat/.signal", lastText(hiddenSession("mkdir chat", "mv signal chat", "signal")))
+
+    @Test fun tabOnlyCompletesCurrentFolder() {
+        val state = session("mkdir chat", "mv signal chat")
+        assertEquals("open spotify", reduce(state.copy(input = "open s"), Event.Completed(testApps)).input)
+    }
+
+    @Test fun tabCompletesPathIntoFolder() {
+        val state = session("mkdir chat", "mv signal chat")
+        assertEquals("open chat/signal", reduce(state.copy(input = "open chat/s"), Event.Completed(testApps)).input)
+    }
+
     @Test fun rmdirMovesAppsBackAndLeaves() {
         val state = session("mkdir chat", "mv signal chat", "cd chat", "rmdir chat")
         assertEquals("removed chat/, 1 apps moved to ~", lastText(state))

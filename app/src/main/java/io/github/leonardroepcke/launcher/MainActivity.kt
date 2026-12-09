@@ -21,6 +21,12 @@ import io.github.leonardroepcke.launcher.android.keyOf
 import io.github.leonardroepcke.launcher.android.launchApp
 import io.github.leonardroepcke.launcher.android.loadApps
 import io.github.leonardroepcke.launcher.android.loadConfig
+import io.github.leonardroepcke.launcher.android.loadSession
+import io.github.leonardroepcke.launcher.android.saveSession
+import io.github.leonardroepcke.launcher.core.Session
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.github.leonardroepcke.launcher.android.saveConfig
 import io.github.leonardroepcke.launcher.android.markHomeRequestPending
 import io.github.leonardroepcke.launcher.android.takeHomeRequestPending
@@ -50,7 +56,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        state = state.copy(config = loadConfig(this))
+        val config = loadConfig(this)
+        val session = loadSession(this, config)
+        state = state.copy(config = config, history = session.history, cwd = session.cwd)
         setContent {
             BackHandler {}
             TerminalScreen(state = state, status = status, onEvent = ::dispatch, apps = apps)
@@ -69,7 +77,19 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         apps = loadApps(this)
+        hideStatusBar()
         if (!awaitingHomeResult) reportPendingHomeRequest()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideStatusBar()
+    }
+
+    private fun hideStatusBar() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
     }
 
     private fun reportPendingHomeRequest() {
@@ -83,9 +103,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dispatch(event: Event) {
-        val previous = state.config
+        val previous = state
         state = reduce(state, event)
-        if (state.config != previous) saveConfig(this, state.config)
+        if (state.config != previous.config) saveConfig(this, state.config)
+        if (state.history != previous.history || state.cwd != previous.cwd) saveSession(this, Session(state.history, state.cwd))
         when (val effect = state.effect) {
             null -> Unit
             is Effect.Launch -> dispatch(Event.LaunchFinished(effect.app, launchApp(this, effect.app)))

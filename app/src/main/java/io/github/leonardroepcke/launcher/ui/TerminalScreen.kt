@@ -46,6 +46,7 @@ import io.github.leonardroepcke.launcher.core.keyId
 import io.github.leonardroepcke.launcher.core.keyLabel
 import io.github.leonardroepcke.launcher.core.keyWidth
 import io.github.leonardroepcke.launcher.core.keyboardRows
+import io.github.leonardroepcke.launcher.core.longPressAlternative
 import io.github.leonardroepcke.launcher.core.prompt
 import kotlinx.coroutines.delay
 
@@ -108,34 +109,46 @@ private fun InputLine(promptText: String, input: String) {
 @Composable
 private fun TerminalKeyboard(onKey: (Key) -> Unit) {
     val view = LocalView.current
+    val press = { key: Key ->
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        onKey(key)
+    }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         keyboardRows.forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                row.forEach { key ->
-                    KeyButton(key, Modifier.weight(keyWidth(key))) {
-                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                        onKey(key)
-                    }
-                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { key -> KeyButton(key, Modifier.weight(keyWidth(key)), press) }
             }
         }
     }
 }
 
 @Composable
-private fun KeyButton(key: Key, modifier: Modifier, onPress: () -> Unit) {
+private fun KeyButton(key: Key, modifier: Modifier, onPress: (Key) -> Unit) {
+    val alternative = longPressAlternative(key)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .height(46.dp)
+            .height(52.dp)
             .border(1.dp, keyBorder)
-            .pointerInput(key) { detectTapGestures(onTap = { onPress() }) }
+            .pointerInput(key) {
+                detectTapGestures(
+                    onTap = { onPress(key) },
+                    onLongPress = { onPress(alternative ?: key) },
+                )
+            }
             .testTag(keyId(key)),
     ) {
-        BasicText(keyLabel(key), style = baseStyle.copy(color = promptColor, fontSize = 17.sp))
+        BasicText(keyLabel(key), style = baseStyle.copy(color = promptColor, fontSize = 18.sp))
+        if (alternative != null) {
+            BasicText(
+                keyLabel(alternative),
+                style = baseStyle.copy(color = dimColor, fontSize = 10.sp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp),
+            )
+        }
     }
 }
 

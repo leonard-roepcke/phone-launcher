@@ -22,7 +22,7 @@ $ open sig       ([tab] → open signal)
 | `ls <folder>` | filter: only the apps in that folder |
 | `ls *`, `ls s*`, `ls ?ail` | every app matching the pattern, across all folders, with its path |
 | `ls .` / `ls ~` | current folder / top level |
-| `open <name>` | launch an app by name or prefix (`open sp` → spotify) |
+| `open <name>` | launch an app in the current folder by name or prefix (`open sp` → spotify); other folders need a path: `open music/spotify`, `open ~/camera` |
 | `open .<name>` | launch a hidden app (hidden apps need the leading dot) |
 | `<name>` | same as `open <name>` |
 | `cd <folder>`, `cd ..` | enter a folder / go back; the prompt shows where you are (`~/games $`) |
@@ -36,11 +36,13 @@ $ open sig       ([tab] → open signal)
 
 **All apps start hidden**: you pick what shows up with `unhide <app>` (or `unhide *` for everything). Hidden apps are like dotfiles: `ls -a` shows them as `.name`, and you open or move them with the dot (`.camera`, `mv .camera tools`).
 
-Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). Apps with the same label get numbered: `clock`, `clock-2` (`ls -l` shows which package is which). If a prefix matches several apps, apps in the current folder win, then the alphabetically first. Paths work too: `open tools/settings`, `mv tools/settings ~`, `./name`.
+Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). Apps with the same label get numbered: `clock`, `clock-2` (`ls -l` shows which package is which). If a prefix matches several apps, the alphabetically first wins. `open` only looks in the current folder (it tells you where an app is if it lives elsewhere); `mv`, `hide`, `unhide` and `ls` patterns work across all folders. Paths work everywhere: `open tools/settings`, `mv tools/settings ~`, `./name`.
+
+The terminal remembers its history and current folder when you open an app and come back, even if Android killed the launcher in between. The phone's status bar is hidden on the home screen (the terminal has its own); swipe down to see it briefly.
 
 `tab` works like in a shell: one match completes it, several matches complete up to where they differ, and pressing tab again lists the options. Folders and hidden apps are saved across restarts.
 
-The launcher has its own minimal German (QWERTZ) terminal keyboard with ä ö ü ß and a symbol row `- . * / ~`; the system keyboard never pops up. Hardware keyboards work too.
+The launcher has its own minimal German (QWERTZ) terminal keyboard with a symbol row `- . * / ~`; long-press `a` `o` `u` `s` for `ä` `ö` `ü` `ß`. The system keyboard never pops up. Hardware keyboards work too.
 
 ## Install
 

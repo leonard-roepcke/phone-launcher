@@ -67,7 +67,7 @@ private fun press(state: State, event: Event.Pressed): State = when (event.key) 
 }
 
 private fun completeInput(state: State, apps: List<App>): State {
-    val completion = complete(state.input, apps, state.config)
+    val completion = complete(state.input, apps, state.config, state.cwd)
     val completed = state.copy(input = completion.input)
     if (completion.options.isEmpty()) return completed
     return completed.withHistory(state.history + output(completion.options.joinToString("  ")))
@@ -91,16 +91,23 @@ private fun applyOutcome(state: State, echoed: List<Line>, outcome: Outcome): St
     state.withHistory(echoed + outcome.lines).copy(config = outcome.config, cwd = outcome.cwd)
 
 private fun open(state: State, echoed: List<Line>, query: String, apps: List<App>): State =
-    when (val resolution = resolveApp(query, apps, state.config, state.cwd)) {
+    when (val resolution = resolveApp(query, apps, state.config, state.cwd, onlyHere = true)) {
         Resolution.NotFound -> state.withHistory(echoed + error(notFoundMessage(query, apps, state)))
         is Resolution.Found -> state.withHistory(echoed + output("starting ${resolution.app.name}"))
             .copy(effect = Effect.Launch(resolution.app))
     }
 
 private fun notFoundMessage(query: String, apps: List<App>, state: State): String {
-    val hidden = foundApp(resolveApp(query, apps, state.config, state.cwd, Visibility.Hidden))
-    if (hidden == null || query.trim().startsWith(".")) return "not found: $query"
-    return "${hidden.name} is hidden: open .${hidden.name} or unhide ${hidden.name}"
+    val dotted = query.trim().startsWith(".")
+    val hiddenHere = foundApp(resolveApp(query, apps, state.config, state.cwd, Visibility.Hidden, onlyHere = true))
+    if (hiddenHere != null && !dotted) return "${hiddenHere.name} is hidden: open .${hiddenHere.name} or unhide ${hiddenHere.name}"
+    val elsewhere = foundApp(resolveApp(query, apps, state.config, state.cwd))
+        ?: foundApp(resolveApp(query, apps, state.config, state.cwd, Visibility.Hidden))
+        ?: return "not found: $query"
+    val folder = folderOf(state.config, elsewhere)
+    val location = if (folder == null) "~" else "$folder/"
+    val path = (folder ?: "~") + "/" + displayName(elsewhere, state.config)
+    return "${elsewhere.name} is in $location: open $path"
 }
 
 private fun finishLaunch(state: State, event: Event.LaunchFinished): State {
