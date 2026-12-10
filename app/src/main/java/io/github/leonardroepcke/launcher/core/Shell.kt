@@ -18,6 +18,8 @@ fun execute(command: Command, apps: List<App>, config: Config, cwd: String?): Ou
         is Command.Mv -> move(command, apps, config, cwd)
         is Command.Hide -> setHidden(command.patterns, apps, config, cwd, hide = true)
         is Command.Unhide -> setHidden(command.patterns, apps, config, cwd, hide = false)
+        is Command.Pin -> setPinned(command.patterns, apps, config, cwd, pin = true)
+        is Command.Unpin -> setPinned(command.patterns, apps, config, cwd, pin = false)
         is Command.Usage -> unchanged.copy(lines = listOf(error(command.text)))
         else -> unchanged
     }
@@ -77,6 +79,19 @@ private fun setHidden(patterns: List<String>, apps: List<App>, config: Config, c
     val command = if (hide) "hide" else "unhide"
     val lines = missing.map { error("$command: not found: $it") } + found.map { output("$verb: ${it.name}") }
     return Outcome(lines, config.copy(shown = shown), cwd)
+}
+
+const val maxPinned = 8
+
+private fun setPinned(patterns: List<String>, apps: List<App>, config: Config, cwd: String?, pin: Boolean): Outcome {
+    val (found, missing) = expand(patterns, apps, config, cwd, visibility = null)
+    val command = if (pin) "pin" else "unpin"
+    val keys = found.map { it.key }
+    val pinned = if (pin) (config.pinned + keys).distinct() else config.pinned - keys.toSet()
+    if (pinned.size > maxPinned) return Outcome(listOf(error("pin: at most $maxPinned apps, unpin one first")), config, cwd)
+    val verb = if (pin) "pinned" else "unpinned"
+    val lines = missing.map { error("$command: not found: $it") } + found.map { output("$verb: ${it.name}") }
+    return Outcome(lines, config.copy(pinned = pinned), cwd)
 }
 
 fun expand(

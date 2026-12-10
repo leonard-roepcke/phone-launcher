@@ -31,6 +31,20 @@ import io.github.leonardroepcke.launcher.android.saveConfig
 import io.github.leonardroepcke.launcher.android.markHomeRequestPending
 import io.github.leonardroepcke.launcher.android.takeHomeRequestPending
 import io.github.leonardroepcke.launcher.core.App
+import androidx.compose.ui.graphics.ImageBitmap
+import io.github.leonardroepcke.launcher.android.NoticeHub
+import io.github.leonardroepcke.launcher.android.controlMedia
+import io.github.leonardroepcke.launcher.android.hasNoticeAccess
+import io.github.leonardroepcke.launcher.android.loadIcon
+import io.github.leonardroepcke.launcher.android.noticeAccessIntent
+import io.github.leonardroepcke.launcher.android.nowPlaying
+import io.github.leonardroepcke.launcher.android.openNotification
+import io.github.leonardroepcke.launcher.android.toNotice
+import io.github.leonardroepcke.launcher.core.NowPlaying
+import io.github.leonardroepcke.launcher.core.noticeSummary
+import io.github.leonardroepcke.launcher.core.pinnedApps
+import io.github.leonardroepcke.launcher.ui.DockIcon
+import io.github.leonardroepcke.launcher.ui.TopBarState
 import io.github.leonardroepcke.launcher.core.Effect
 import io.github.leonardroepcke.launcher.core.Event
 import io.github.leonardroepcke.launcher.core.State
@@ -45,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
     private var apps by mutableStateOf(emptyList<App>())
     private var status by mutableStateOf("")
+    private var playing by mutableStateOf<NowPlaying?>(null)
+    private val icons = mutableMapOf<String, ImageBitmap?>()
 
     private var awaitingHomeResult = false
 
@@ -61,14 +77,31 @@ class MainActivity : ComponentActivity() {
         state = state.copy(config = config, history = session.history, cwd = session.cwd)
         setContent {
             BackHandler {}
-            TerminalScreen(state = state, status = status, onEvent = ::dispatch, apps = apps)
+            TerminalScreen(
+                state = state,
+                bar = TopBarState(status, playing, noticeSummary(state.notices, state.noticeAccess)),
+                dock = pinnedApps(state.config, apps).map { DockIcon(it, iconOf(it)) },
+                apps = apps,
+                onEvent = ::dispatch,
+                onNoticeTap = ::openLatestNotice,
+                onMedia = { action ->
+                    controlMedia(this, action)
+                    playing = nowPlaying(this)
+                },
+            )
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     status = statusLine(LocalDateTime.now(), batteryPercent(this@MainActivity))
+                    playing = nowPlaying(this@MainActivity)
                     delay(1000)
                 }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                NoticeHub.notifications.collect { refreshNotices() }
             }
         }
         if (savedInstanceState == null && !isDefaultHome(this)) requestHome()
@@ -78,6 +111,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         apps = loadApps(this)
         hideStatusBar()
+        refreshNotices()
         if (!awaitingHomeResult) reportPendingHomeRequest()
     }
 
@@ -91,6 +125,19 @@ class MainActivity : ComponentActivity() {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.statusBars())
     }
+
+    private fun refreshNotices() {
+        val notices = NoticeHub.notifications.value.map { toNotice(this, it) }
+        dispatch(Event.NoticesChanged(notices, hasNoticeAccess(this)))
+    }
+
+    private fun openLatestNotice() {
+        if (!state.noticeAccess) return startActivity(noticeAccessIntent())
+        NoticeHub.notifications.value.firstOrNull()?.let(::openNotification)
+    }
+
+    private fun iconOf(app: App): ImageBitmap? =
+        icons.getOrPut(app.key) { loadIcon(this, app, (40 * resources.displayMetrics.density).toInt()) }
 
     private fun reportPendingHomeRequest() {
         if (takeHomeRequestPending(this)) dispatch(Event.HomeChecked(isDefaultHome(this)))
@@ -110,6 +157,10 @@ class MainActivity : ComponentActivity() {
         when (val effect = state.effect) {
             null -> Unit
             is Effect.Launch -> dispatch(Event.LaunchFinished(effect.app, launchApp(this, effect.app)))
+            Effect.OpenNoticeAccess -> {
+                startActivity(noticeAccessIntent())
+                dispatch(Event.NoticeAccessRequested)
+            }
             Effect.RequestHome -> {
                 requestHome()
                 dispatch(Event.HomeRequested)

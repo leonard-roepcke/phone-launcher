@@ -4,6 +4,7 @@ data class Config(
     val folders: Set<String> = emptySet(),
     val shown: Set<String> = emptySet(),
     val placement: Map<String, String> = emptyMap(),
+    val pinned: List<String> = emptyList(),
 )
 
 private const val separator = "\t"
@@ -12,7 +13,8 @@ fun encodeConfig(config: Config): String {
     val folders = config.folders.sorted().map { "folder$separator$it" }
     val shown = config.shown.sorted().map { "shown$separator$it" }
     val placement = config.placement.toSortedMap().map { (key, folder) -> "place$separator$key$separator$folder" }
-    return (folders + shown + placement).joinToString("\n")
+    val pinned = config.pinned.map { "pin$separator$it" }
+    return (folders + shown + placement + pinned).joinToString("\n")
 }
 
 fun decodeConfig(text: String): Config {
@@ -20,7 +22,8 @@ fun decodeConfig(text: String): Config {
     val folders = rows.filter { it.size == 2 && it[0] == "folder" }.map { it[1] }.toSet()
     val shown = rows.filter { it.size == 2 && it[0] == "shown" }.map { it[1] }.toSet()
     val placement = rows.filter { it.size == 3 && it[0] == "place" && it[2] in folders }.associate { it[1] to it[2] }
-    return Config(folders, shown, placement)
+    val pinned = rows.filter { it.size == 2 && it[0] == "pin" }.map { it[1] }.distinct()
+    return Config(folders, shown, placement, pinned)
 }
 
 enum class Visibility { Visible, Hidden }

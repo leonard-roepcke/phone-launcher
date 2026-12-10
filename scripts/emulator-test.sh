@@ -241,6 +241,44 @@ resumed | grep -q "$package" && pass "killed app falls back to the launcher" || 
 type_line "clear"
 shot 05-cleared
 
+enter_on_screen "pin clock settings"
+ui_has 'resource-id="pin-clock"' && ui_has 'resource-id="pin-settings"' && pass "pin adds dock icons" || fail "dock icons missing"
+tap_node resource-id "pin-clock"
+sleep 2
+resumed | grep -qi "deskclock" && pass "tapping a dock icon launches the app" || fail "dock icon did not launch"
+go_home
+enter_on_screen "unpin settings"
+ui_has 'resource-id="pin-settings"' && fail "unpin left the icon" || pass "unpin removes the dock icon"
+
+listener="$package/$package.android.NoticeListener"
+"$adb" shell cmd notification disallow_listener "$listener" > /dev/null 2>&1
+go_home
+ui_has 'notifications off: type notifs' && pass "top bar hints at notification access" || fail "no access hint in top bar"
+enter_on_screen "notifs"
+resumed | grep -q "com.android.settings" && pass "notifs opens notification access settings" || fail "notifs did not open settings"
+"$adb" shell cmd notification allow_listener "$listener"
+go_home
+"$adb" shell cmd notification post -t anna chat1 hello > /dev/null
+sleep 2
+ui_has 'text="\[1\] shell: anna - hello"' && pass "top bar shows the latest notification" || fail "notification not in top bar"
+enter_on_screen "notifs"
+ui_has 'text="shell: anna - hello"' && pass "notifs lists notifications" || fail "notifs did not list"
+
+aapt2="$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/aapt2 | tail -1)"
+manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
+if [[ "$manifest" == *FakePlayerActivity* ]]; then
+    "$adb" shell am start -n "$package/.FakePlayerActivity" > /dev/null
+    go_home
+    ui_has 'text="♪ emulator band - test song"' && ui_has 'text="\[||\]"' \
+        && pass "top bar shows what is playing" || fail "now playing missing"
+    shot 06-top-bar
+    tap_node resource-id "media-toggle"
+    sleep 2
+    ui_has 'text="\[|>\]"' && pass "pause button pauses the player" || fail "media toggle did not pause"
+else
+    echo "SKIP  music checks (release APK has no fake player)"
+fi
+
 "$adb" shell am force-stop "$package"
 go_home
 resumed | grep -q "$package" && pass "launcher restarts after force-stop" || fail "launcher did not restart"

@@ -124,6 +124,26 @@ class ShellTest {
         assertEquals("open chat/signal", reduce(state.copy(input = "open chat/s"), Event.Completed(testApps)).input)
     }
 
+    @Test fun pinAddsInOrder() =
+        assertEquals(listOf(spotify.key, maps.key), session("pin spotify google-maps").config.pinned)
+
+    @Test fun pinWorksForHiddenApps() =
+        assertEquals(listOf(signal.key), hiddenSession("pin signal").config.pinned)
+
+    @Test fun pinTwiceKeepsOne() = assertEquals(listOf(maps.key), session("pin google-maps", "pin google-maps").config.pinned)
+
+    @Test fun unpinRemoves() = assertEquals(listOf(maps.key), session("pin spotify google-maps", "unpin spotify").config.pinned)
+
+    @Test fun pinUnknownReportsError() = assertEquals("pin: not found: nope", lastText(session("pin nope")))
+
+    @Test fun pinHasLimit() {
+        val many = testApps + (1..maxPinned).map { App("app $it", "pkg.$it", "Main") }
+        val config = Config(shown = many.map { it.key }.toSet())
+        val state = reduce(reduce(State(config = config), Event.Typed("pin *")), Event.Submitted(many))
+        assertEquals(emptyList<String>(), state.config.pinned)
+        assertEquals("pin: at most $maxPinned apps, unpin one first", state.history.last().text)
+    }
+
     @Test fun rmdirMovesAppsBackAndLeaves() {
         val state = session("mkdir chat", "mv signal chat", "cd chat", "rmdir chat")
         assertEquals("removed chat/, 1 apps moved to ~", lastText(state))

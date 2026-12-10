@@ -12,7 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,6 +46,7 @@ import io.github.leonardroepcke.launcher.core.Event
 import io.github.leonardroepcke.launcher.core.Key
 import io.github.leonardroepcke.launcher.core.Line
 import io.github.leonardroepcke.launcher.core.LineKind
+import io.github.leonardroepcke.launcher.core.MediaAction
 import io.github.leonardroepcke.launcher.core.State
 import io.github.leonardroepcke.launcher.core.keyId
 import io.github.leonardroepcke.launcher.core.keyLabel
@@ -50,28 +56,36 @@ import io.github.leonardroepcke.launcher.core.longPressAlternative
 import io.github.leonardroepcke.launcher.core.prompt
 import kotlinx.coroutines.delay
 
-private val background = Color.Black
-private val promptColor = Color(0xFF4AF626)
-private val outputColor = Color(0xFFD0D0D0)
-private val errorColor = Color(0xFFFF5555)
-private val dimColor = Color(0xFF808080)
-private val keyBorder = Color(0xFF1F5F12)
-private val baseStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = outputColor)
+internal val background = Color.Black
+internal val promptColor = Color(0xFF4AF626)
+internal val outputColor = Color(0xFFD0D0D0)
+internal val errorColor = Color(0xFFFF5555)
+internal val dimColor = Color(0xFF808080)
+internal val keyBorder = Color(0xFF1F5F12)
+internal val baseStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = outputColor)
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun TerminalScreen(state: State, status: String, onEvent: (Event) -> Unit, apps: List<App>) {
+fun TerminalScreen(
+    state: State,
+    bar: TopBarState,
+    dock: List<DockIcon>,
+    apps: List<App>,
+    onEvent: (Event) -> Unit,
+    onNoticeTap: () -> Unit,
+    onMedia: (MediaAction) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
-            .safeDrawingPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.statusBarsIgnoringVisibility))
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .semantics { testTagsAsResourceId = true },
     ) {
-        BasicText(status, style = baseStyle.copy(color = dimColor), modifier = Modifier.testTag("status"))
-        Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(dimColor))
+        TopBar(bar, onNoticeTap, onMedia)
         History(state.history, Modifier.weight(1f))
+        Dock(dock) { app -> onEvent(Event.PinTapped(app)) }
         InputLine(prompt(state.cwd), state.input)
         TerminalKeyboard { key -> onEvent(Event.Pressed(key, apps)) }
     }

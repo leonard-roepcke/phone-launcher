@@ -77,6 +77,10 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.4: names accept paths: `folder/name`, `~/folder/name`, `./name`. Resolution order: exact in cwd, exact anywhere, prefix in cwd, prefix anywhere.
 - v0.4: tab is bash-like: complete to the longest common prefix; if no progress and several matches, print them. Folders complete with a trailing `/`.
 - v0.5: `open` (and bare names, and their tab completion) only resolve inside the current folder unless a path is given (`folder/x`, `~/x`); a miss elsewhere prints `x is in tools/: open tools/x`. `mv`/`hide`/`unhide`/`ls` stay global.
+- v0.6: Android's notification shade can't be restyled by an app, so the terminal's own top bar shows now-playing (first playing media session, else first session) and the latest notification; ongoing and group-summary notifications are skipped. Without access the bar shows `notifications off: type notifs`.
+- v0.6: `pin` keeps an ordered list of up to 8 app keys in config.tsv; dock icons are the real app icons recolored to terminal green (luminance → #4AF626), with a letter box as fallback. Pins work for hidden apps too and launches from the dock are logged in history.
+- v0.6: the screen always reserves the status bar's height (`statusBarsIgnoringVisibility`) even while the bar is hidden: Android swallows taps in that strip for its swipe-to-reveal gesture, which made the music buttons dead.
+- v0.6: the music line is tested with a debug-only fake media session (`src/debug/FakePlayerActivity`), because the emulator has no player with a media session.
 - v0.5: history + cwd are saved to `filesDir/session.tsv` in `onStop` and restored in `onCreate`, so they survive app switches and process death (EMUI kills background launchers).
 - v0.5: the status bar is hidden while the launcher is shown (transient on swipe); other apps keep theirs.
 - v0.5: keyboard rows have at most 10 keys (52dp tall, 6–8dp gaps); ä ö ü ß are long-press on a o u s, shown as small hints on those keys.

@@ -7,6 +7,7 @@ data class Line(val text: String, val kind: LineKind)
 sealed interface Effect {
     data class Launch(val app: App) : Effect
     data object RequestHome : Effect
+    data object OpenNoticeAccess : Effect
 }
 
 data class State(
@@ -15,6 +16,8 @@ data class State(
     val effect: Effect? = null,
     val config: Config = Config(),
     val cwd: String? = null,
+    val notices: List<Notice> = emptyList(),
+    val noticeAccess: Boolean = false,
 )
 
 sealed interface Event {
@@ -25,6 +28,9 @@ sealed interface Event {
     data class LaunchFinished(val app: App, val succeeded: Boolean) : Event
     data object HomeRequested : Event
     data class HomeChecked(val isDefault: Boolean) : Event
+    data class NoticesChanged(val notices: List<Notice>, val access: Boolean) : Event
+    data class PinTapped(val app: App) : Event
+    data object NoticeAccessRequested : Event
 }
 
 val helpLines: List<String> = listOf(
@@ -41,6 +47,9 @@ val helpLines: List<String> = listOf(
     "mv <app> <dir>  move apps, mv sp* ~",
     "hide <app>      hide from ls",
     "unhide <app>    show it (unhide *)",
+    "pin <app>       add icon to the dock",
+    "unpin <app>     remove dock icon",
+    "notifs          list notifications",
     "tab             complete, list options",
     "home            set as home app",
     "clear           clear the screen",
@@ -58,6 +67,9 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.LaunchFinished -> finishLaunch(state, event)
     Event.HomeRequested -> state.copy(effect = null)
     is Event.HomeChecked -> state.withHistory(state.history + homeLine(event.isDefault))
+    is Event.NoticesChanged -> state.copy(notices = event.notices, noticeAccess = event.access)
+    is Event.PinTapped -> launch(state, state.history, event.app)
+    Event.NoticeAccessRequested -> state.copy(effect = null)
 }
 
 private fun press(state: State, event: Event.Pressed): State = when (event.key) {
@@ -82,6 +94,7 @@ private fun submit(state: State, apps: List<App>): State {
         Command.Clear -> cleared.copy(history = emptyList())
         Command.Help -> cleared.withHistory(echoed + helpLines.map { output(it) })
         Command.Home -> cleared.withHistory(echoed).copy(effect = Effect.RequestHome)
+        Command.Notifs -> notifs(cleared, echoed)
         is Command.Open -> open(cleared, echoed, command.query, apps)
         else -> applyOutcome(cleared, echoed, execute(command, apps, state.config, state.cwd))
     }
@@ -93,9 +106,19 @@ private fun applyOutcome(state: State, echoed: List<Line>, outcome: Outcome): St
 private fun open(state: State, echoed: List<Line>, query: String, apps: List<App>): State =
     when (val resolution = resolveApp(query, apps, state.config, state.cwd, onlyHere = true)) {
         Resolution.NotFound -> state.withHistory(echoed + error(notFoundMessage(query, apps, state)))
-        is Resolution.Found -> state.withHistory(echoed + output("starting ${resolution.app.name}"))
-            .copy(effect = Effect.Launch(resolution.app))
+        is Resolution.Found -> launch(state, echoed, resolution.app)
     }
+
+private fun launch(state: State, history: List<Line>, app: App): State =
+    state.withHistory(history + output("starting ${app.name}")).copy(effect = Effect.Launch(app))
+
+private fun notifs(state: State, echoed: List<Line>): State {
+    if (!state.noticeAccess) {
+        return state.withHistory(echoed + output("allow notification access for term launcher"))
+            .copy(effect = Effect.OpenNoticeAccess)
+    }
+    return state.withHistory(echoed + noticeLines(state.notices).map { output(it) })
+}
 
 private fun notFoundMessage(query: String, apps: List<App>, state: State): String {
     val dotted = query.trim().startsWith(".")
