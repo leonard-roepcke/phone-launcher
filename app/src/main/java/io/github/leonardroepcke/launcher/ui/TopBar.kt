@@ -15,7 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -46,8 +54,21 @@ private val terminalTint = ColorFilter.colorMatrix(
 )
 
 @Composable
-fun TopBar(bar: TopBarState, onNoticeTap: () -> Unit, onMedia: (MediaAction) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+fun TopBar(bar: TopBarState, onNoticeTap: () -> Unit, onMedia: (MediaAction) -> Unit, onSwipe: (Boolean) -> Unit) {
+    val threshold = with(LocalDensity.current) { 40.dp.toPx() }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("top-bar")
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = { if (abs(dragged) > threshold) onSwipe(dragged > 0) },
+                    onVerticalDrag = { _, amount -> dragged += amount },
+                )
+            },
+    ) {
         BasicText(bar.status, style = baseStyle.copy(color = dimColor), modifier = Modifier.testTag("status"))
         bar.nowPlaying?.let { MediaLine(it, onMedia) }
         bar.notice?.let { NoticeLine(it, onNoticeTap) }

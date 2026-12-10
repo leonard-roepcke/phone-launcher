@@ -20,6 +20,14 @@ ui_dump() {
     "$adb" shell cat /sdcard/ui.xml
 }
 ui_has() { ui_dump | grep -q "$1"; }
+wait_for() {
+    local _
+    for _ in 1 2 3 4 5 6; do
+        ui_has "$1" && return 0
+        sleep 1
+    done
+    return 1
+}
 tap_node() {
     local center
     center="$(ui_dump | python3 -I -c '
@@ -225,7 +233,7 @@ enter_on_screen "cd .."
 "$adb" shell am force-stop "$package"
 go_home
 enter_on_screen "ls *"
-ui_has 'tools/settings' && ui_has 'text="~ \$ ls \*"' && pass "folders survive restart, ls * shows paths" || fail "config lost after restart"
+wait_for 'tools/settings' && ui_has 'text="~ \$ ls \*"' && pass "folders survive restart, ls * shows paths" || fail "config lost after restart"
 enter_on_screen "ls -a tools"
 ui_has '\.clock' && pass "hidden apps survive restart" || fail "hidden lost after restart"
 enter_on_screen "unhide clock"
@@ -264,6 +272,32 @@ ui_has 'text="\[1\] shell: anna - hello"' && pass "top bar shows the latest noti
 enter_on_screen "notifs"
 ui_has 'text="shell: anna - hello"' && pass "notifs lists notifications" || fail "notifs did not list"
 
+"$adb" shell cmd notification allow_dnd "$package"
+"$adb" shell appops set "$package" WRITE_SETTINGS allow
+go_home
+read -r _ status_top _ status_bottom < <(ui_dump | grep -oE 'resource-id="status"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
+"$adb" shell input swipe 540 $(((status_top + status_bottom) / 2)) 540 900 300
+wait_for 'resource-id="control-panel"' && pass "swipe down on the top bar opens the control center" || fail "swipe did not open panel"
+ui_has 'text="\[-\] torch"' && pass "missing hardware shows as [-]" || fail "torch not shown as n/a"
+tap_node resource-id "ctl-dnd"
+wait_for 'text="\[x\] dnd"' && pass "dnd toggles on from the panel" || fail "dnd did not toggle on"
+tap_node resource-id "ctl-dnd"
+wait_for 'text="\[ \] dnd"' && pass "dnd toggles off again" || fail "dnd did not toggle off"
+enter_on_screen "vol 50"
+ui_has 'text="vol: 53%"\|text="vol: 50%"\|text="vol: 47%"' && pass "vol sets media volume" || fail "vol did not set volume"
+tap_node resource-id "ctl-vol-up"
+wait_for 'text="vol: 6[0-9]%"' && pass "panel [+] raises volume" || fail "panel [+] did not raise volume"
+enter_on_screen "bright 30"
+brightness="$("$adb" shell settings get system screen_brightness | tr -d '\r')"
+[ "$brightness" = "77" ] && pass "bright 30 sets brightness" || fail "brightness is $brightness, expected 77"
+shot 07-control-center
+tap_node resource-id "ctl-close"
+sleep 1
+ui_has 'resource-id="control-panel"' && fail "close left the panel open" || pass "close hides the control center"
+enter_on_screen "ctl"
+ui_has 'resource-id="control-panel"' && pass "ctl opens the control center" || fail "ctl did not open panel"
+enter_on_screen "ctl"
+
 aapt2="$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/aapt2 | tail -1)"
 manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
 if [[ "$manifest" == *FakePlayerActivity* ]]; then
@@ -273,8 +307,7 @@ if [[ "$manifest" == *FakePlayerActivity* ]]; then
         && pass "top bar shows what is playing" || fail "now playing missing"
     shot 06-top-bar
     tap_node resource-id "media-toggle"
-    sleep 2
-    ui_has 'text="\[|>\]"' && pass "pause button pauses the player" || fail "media toggle did not pause"
+    wait_for 'text="\[|>\]"' && pass "pause button pauses the player" || fail "media toggle did not pause"
 else
     echo "SKIP  music checks (release APK has no fake player)"
 fi

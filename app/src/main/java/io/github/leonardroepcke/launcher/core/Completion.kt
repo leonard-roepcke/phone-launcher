@@ -27,6 +27,8 @@ private fun completionCandidates(words: List<String>, apps: List<App>, config: C
         "unhide" -> if (dotted) hidden else hiddenApps.map { it.name }
         "hide" -> visible
         "mkdir" -> emptyList()
+        "bt", "bluetooth", "torch", "dnd" -> listOf("on", "off")
+        "bright", "vol" -> emptyList()
         "ls", "mv" -> folders + if (dotted) hidden else visible
         else -> openable()
     }

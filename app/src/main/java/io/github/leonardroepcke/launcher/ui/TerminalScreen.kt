@@ -83,7 +83,14 @@ fun TerminalScreen(
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .semantics { testTagsAsResourceId = true },
     ) {
-        TopBar(bar, onNoticeTap, onMedia)
+        TopBar(bar, onNoticeTap, onMedia, onSwipe = { open -> onEvent(Event.PanelShown(open)) })
+        if (state.panelOpen) {
+            ControlPanel(
+                state.controls,
+                onControl = { onEvent(Event.ControlTapped(it)) },
+                onClose = { onEvent(Event.PanelShown(false)) },
+            )
+        }
         History(state.history, Modifier.weight(1f))
         Dock(dock) { app -> onEvent(Event.PinTapped(app)) }
         InputLine(prompt(state.cwd), state.input)

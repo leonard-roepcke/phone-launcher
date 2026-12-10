@@ -8,6 +8,7 @@ sealed interface Effect {
     data class Launch(val app: App) : Effect
     data object RequestHome : Effect
     data object OpenNoticeAccess : Effect
+    data class Control(val action: ControlAction) : Effect
 }
 
 data class State(
@@ -18,6 +19,8 @@ data class State(
     val cwd: String? = null,
     val notices: List<Notice> = emptyList(),
     val noticeAccess: Boolean = false,
+    val controls: Controls = Controls(),
+    val panelOpen: Boolean = false,
 )
 
 sealed interface Event {
@@ -31,6 +34,10 @@ sealed interface Event {
     data class NoticesChanged(val notices: List<Notice>, val access: Boolean) : Event
     data class PinTapped(val app: App) : Event
     data object NoticeAccessRequested : Event
+    data class ControlsChanged(val controls: Controls) : Event
+    data class ControlTapped(val action: ControlAction) : Event
+    data class ControlDone(val message: String?) : Event
+    data class PanelShown(val open: Boolean) : Event
 }
 
 val helpLines: List<String> = listOf(
@@ -50,6 +57,10 @@ val helpLines: List<String> = listOf(
     "pin <app>       add icon to the dock",
     "unpin <app>     remove dock icon",
     "notifs          list notifications",
+    "ctl             control center",
+    "bt|torch|dnd    toggle, or bt on / off",
+    "wifi            open the wifi panel",
+    "bright|vol <n>  0-100, + or -",
     "tab             complete, list options",
     "home            set as home app",
     "clear           clear the screen",
@@ -70,6 +81,16 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.NoticesChanged -> state.copy(notices = event.notices, noticeAccess = event.access)
     is Event.PinTapped -> launch(state, state.history, event.app)
     Event.NoticeAccessRequested -> state.copy(effect = null)
+    is Event.ControlsChanged -> state.copy(controls = event.controls)
+    is Event.ControlTapped -> state.copy(effect = Effect.Control(event.action))
+    is Event.ControlDone -> finishControl(state, event.message)
+    is Event.PanelShown -> state.copy(panelOpen = event.open)
+}
+
+private fun finishControl(state: State, message: String?): State {
+    val cleared = state.copy(effect = null)
+    if (message == null) return cleared
+    return cleared.withHistory(state.history + output(message))
 }
 
 private fun press(state: State, event: Event.Pressed): State = when (event.key) {
@@ -95,6 +116,8 @@ private fun submit(state: State, apps: List<App>): State {
         Command.Help -> cleared.withHistory(echoed + helpLines.map { output(it) })
         Command.Home -> cleared.withHistory(echoed).copy(effect = Effect.RequestHome)
         Command.Notifs -> notifs(cleared, echoed)
+        Command.Ctl -> cleared.withHistory(echoed).copy(panelOpen = !state.panelOpen)
+        is Command.Control -> cleared.withHistory(echoed).copy(effect = Effect.Control(command.action))
         is Command.Open -> open(cleared, echoed, command.query, apps)
         else -> applyOutcome(cleared, echoed, execute(command, apps, state.config, state.cwd))
     }

@@ -15,19 +15,24 @@ sealed interface Command {
     data class Pin(val patterns: List<String>) : Command
     data class Unpin(val patterns: List<String>) : Command
     data object Notifs : Command
+    data object Ctl : Command
+    data class Control(val action: ControlAction) : Command
     data class Open(val query: String) : Command
     data class Usage(val text: String) : Command
 }
 
-val commandNames = listOf(
-    "cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "notifs", "open", "pin", "rmdir", "unhide", "unpin",
-)
+val commandNames = (
+    listOf("cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "notifs", "open", "pin", "rmdir", "unhide", "unpin") +
+        controlWords
+    ).distinct().sorted()
 
 fun parse(input: String): Command {
     val words = input.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return Command.Empty
     val arguments = words.drop(1)
-    return when (words.first().lowercase()) {
+    val word = words.first().lowercase()
+    parseControl(word, arguments)?.let { return it }
+    return when (word) {
         "ls" -> parseLs(arguments)
         "cd" -> if (arguments.size <= 1) Command.Cd(arguments.firstOrNull()) else Command.Usage("usage: cd <folder>")
         "mkdir" -> needs(arguments, "usage: mkdir <folder>") { Command.Mkdir(it) }
@@ -38,6 +43,7 @@ fun parse(input: String): Command {
         "pin" -> needs(arguments, "usage: pin <app>...") { Command.Pin(it) }
         "unpin" -> needs(arguments, "usage: unpin <app>...") { Command.Unpin(it) }
         "notifs" -> Command.Notifs
+        "ctl" -> Command.Ctl
         "open" -> needs(arguments, "usage: open <name>") { Command.Open(it.joinToString(" ")) }
         "help" -> Command.Help
         "clear" -> Command.Clear

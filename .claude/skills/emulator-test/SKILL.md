@@ -30,6 +30,9 @@ echo no | JAVA_HOME=$(mise where java) $sdk/cmdline-tools/latest/bin/avdmanager 
    `cmd notification disallow_listener|allow_listener`, test notification via `cmd notification post`),
    and the now-playing line + `[||]` toggle. The music checks only run on the debug APK: they start the
    debug-only `.FakePlayerActivity` (a fake media session), because the emulator has no real player with one.
+   Control center: grants dnd access (`cmd notification allow_dnd`) and WRITE_SETTINGS (`appops set`), opens the
+   panel by swiping the top bar, toggles dnd, sets volume/brightness, checks `[-] torch` (emulator has no flash
+   or bluetooth). If RAM is short, boot the emulator with `-memory 1536` and run `./gradlew --stop` first.
    Then no crashes, still home after reboot (`SKIP_REBOOT=1` to skip).
    A full run takes ~10 min: run it in the background with output to a log file (tool calls time out at 10 min).
    Key coordinates are cached once (`load_keys`); `go_home` waits for the keyboard plus 1.5 s, because a cold-started

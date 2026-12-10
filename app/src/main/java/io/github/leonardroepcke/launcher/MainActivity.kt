@@ -33,6 +33,9 @@ import io.github.leonardroepcke.launcher.android.takeHomeRequestPending
 import io.github.leonardroepcke.launcher.core.App
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.leonardroepcke.launcher.android.NoticeHub
+import io.github.leonardroepcke.launcher.android.Torch
+import io.github.leonardroepcke.launcher.android.applyControl
+import io.github.leonardroepcke.launcher.android.readControls
 import io.github.leonardroepcke.launcher.android.controlMedia
 import io.github.leonardroepcke.launcher.android.hasNoticeAccess
 import io.github.leonardroepcke.launcher.android.loadIcon
@@ -72,6 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Torch.watch(this)
         val config = loadConfig(this)
         val session = loadSession(this, config)
         state = state.copy(config = config, history = session.history, cwd = session.cwd)
@@ -95,6 +99,7 @@ class MainActivity : ComponentActivity() {
                 while (true) {
                     status = statusLine(LocalDateTime.now(), batteryPercent(this@MainActivity))
                     playing = nowPlaying(this@MainActivity)
+                    refreshControls()
                     delay(1000)
                 }
             }
@@ -131,6 +136,11 @@ class MainActivity : ComponentActivity() {
         dispatch(Event.NoticesChanged(notices, hasNoticeAccess(this)))
     }
 
+    private fun refreshControls() {
+        val controls = readControls(this)
+        if (controls != state.controls) dispatch(Event.ControlsChanged(controls))
+    }
+
     private fun openLatestNotice() {
         if (!state.noticeAccess) return startActivity(noticeAccessIntent())
         NoticeHub.notifications.value.firstOrNull()?.let(::openNotification)
@@ -157,6 +167,10 @@ class MainActivity : ComponentActivity() {
         when (val effect = state.effect) {
             null -> Unit
             is Effect.Launch -> dispatch(Event.LaunchFinished(effect.app, launchApp(this, effect.app)))
+            is Effect.Control -> {
+                dispatch(Event.ControlDone(applyControl(this, effect.action)))
+                refreshControls()
+            }
             Effect.OpenNoticeAccess -> {
                 startActivity(noticeAccessIntent())
                 dispatch(Event.NoticeAccessRequested)

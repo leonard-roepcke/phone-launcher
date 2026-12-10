@@ -31,6 +31,10 @@ $ open sig       ([tab] → open signal)
 | `rmdir <folder>` | delete a folder; its apps move back to `~` |
 | `hide <app>...` | hide apps from `ls` (globs ok); `unhide` shows them again |
 | `pin <app>...` | add a small icon to the dock above the prompt (max 8, tap to launch); `unpin` removes it |
+| `ctl` | terminal-style control center (also: swipe down on the top bar) |
+| `bt`, `torch`, `dnd` `[on\|off]` | toggle bluetooth, flashlight, do-not-disturb |
+| `wifi` | open the system wifi panel (Android 10+ doesn't let apps switch wifi) |
+| `bright`, `vol` `<0-100\|+\|->` | screen brightness, media volume |
 | `notifs` | list notifications (first time: opens the settings to allow notification access) |
 | `home` | make Term Launcher the default home app (opens the system popup) |
 | `help` | show the commands |
