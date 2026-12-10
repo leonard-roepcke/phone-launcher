@@ -6,22 +6,35 @@ sealed interface Key {
     data object Backspace : Key
     data object Enter : Key
     data object Tab : Key
+    data object DeleteWord : Key
 }
 
 private fun characters(row: String): List<Key> = row.map { Key.Character(it) }
 
 val keyboardRows: List<List<Key>> = listOf(
-    characters("1234567890"),
     characters("qwertzuiop"),
     characters("asdfghjkl"),
     listOf(Key.Tab) + characters("yxcvbnm") + Key.Backspace,
     characters("-.*/~") + Key.Space + Key.Enter,
 )
 
-private val longPressAlternatives = mapOf('a' to 'ä', 'o' to 'ö', 'u' to 'ü', 's' to 'ß')
+private val longPressCharacters = mapOf(
+    'q' to "1", 'w' to "2", 'e' to "3", 'r' to "4", 't' to "5",
+    'z' to "6", 'u' to "7ü", 'i' to "8", 'o' to "9ö", 'p' to "0",
+    'a' to "ä", 's' to "ß",
+)
 
-fun longPressAlternative(key: Key): Key? =
-    (key as? Key.Character)?.let { longPressAlternatives[it.char] }?.let { Key.Character(it) }
+fun longPressOptions(key: Key): List<Key> = when (key) {
+    Key.Backspace -> listOf(Key.DeleteWord)
+    is Key.Character -> longPressCharacters[key.char].orEmpty().map { Key.Character(it) }
+    else -> emptyList()
+}
+
+fun longPressHint(key: Key): String =
+    longPressOptions(key).filterIsInstance<Key.Character>().joinToString("") { it.char.toString() }
+
+fun optionIndex(offsetX: Float, optionWidth: Float, count: Int): Int =
+    (offsetX / optionWidth).toInt().coerceIn(0, count - 1)
 
 fun keyLabel(key: Key): String = when (key) {
     is Key.Character -> key.char.toString()
@@ -29,6 +42,7 @@ fun keyLabel(key: Key): String = when (key) {
     Key.Backspace -> "⌫"
     Key.Enter -> "enter"
     Key.Tab -> "tab"
+    Key.DeleteWord -> "⌫word"
 }
 
 fun keyId(key: Key): String = when (key) {
@@ -37,18 +51,22 @@ fun keyId(key: Key): String = when (key) {
     Key.Backspace -> "key-backspace"
     Key.Enter -> "key-enter"
     Key.Tab -> "key-tab"
+    Key.DeleteWord -> "key-delete-word"
 }
 
 fun keyWidth(key: Key): Float = when (key) {
     Key.Space -> 4f
     Key.Enter -> 2.5f
     Key.Tab, Key.Backspace -> 2f
-    is Key.Character -> 1f
+    is Key.Character, Key.DeleteWord -> 1f
 }
 
 fun applyKey(input: String, key: Key): String = when (key) {
     is Key.Character -> input + key.char
     Key.Space -> "$input "
     Key.Backspace -> input.dropLast(1)
+    Key.DeleteWord -> deleteWord(input)
     Key.Enter, Key.Tab -> input
 }
+
+fun deleteWord(input: String): String = input.trimEnd().dropLastWhile { !it.isWhitespace() }

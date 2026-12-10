@@ -14,7 +14,13 @@ JAVA_HOME=$(mise where java) $sdk/cmdline-tools/latest/bin/sdkmanager --install 
 echo no | JAVA_HOME=$(mise where java) $sdk/cmdline-tools/latest/bin/avdmanager create avd -n launcher29 -k "system-images;android-29;default;x86_64" -d pixel_3 --force
 ```
 
-## Every run
+## Rule (user, 2026-12-10)
+Don't run the full script end-to-end anymore. Use it as a library of checks: boot the emulator (`-memory 1536`),
+install the APK and run only the few adb steps that cover the changed feature. Note: uiautomator reports Compose
+bounds in the top bar shifted up (it clipped `media-toggle` to y 95–152 while it's drawn at ~140–190), so tap
+top-bar controls relative to the `status` line, not their reported centre.
+
+## Every run (full script, only if the user asks)
 1. Boot headless (run in background, it keeps running):
    `~/Android/Sdk/emulator/emulator -avd launcher29 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect`
 2. Build: `mise x -- ./gradlew test assembleDebug`

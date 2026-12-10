@@ -44,13 +44,13 @@ $ open sig       ([tab] → open signal)
 
 Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). Apps with the same label get numbered: `clock`, `clock-2` (`ls -l` shows which package is which). If a prefix matches several apps, the alphabetically first wins. `open` only looks in the current folder (it tells you where an app is if it lives elsewhere); `mv`, `hide`, `unhide` and `ls` patterns work across all folders. Paths work everywhere: `open tools/settings`, `mv tools/settings ~`, `./name`.
 
-The terminal remembers its history and current folder when you open an app and come back, even if Android killed the launcher in between. The phone's status bar is hidden on the home screen (the terminal has its own); swipe down to see it briefly.
+The terminal remembers its history and current folder when you open an app and come back, even if Android killed the launcher in between. The phone's status bar is hidden on the home screen (the terminal has its own); Android's pull-down shade (notifications, quick settings) is closed again immediately while the terminal is open; use the terminal's own top bar and `ctl` instead.
 
 The terminal's own top bar shows the time, date and battery, then what is playing (`♪ artist - title` with `[|<] [||] [>|]` controls) and the latest notification (`[3] signal: anna - hi`, tap to open it). Music and notifications need notification access, which `notifs` asks for.
 
 `tab` works like in a shell: one match completes it, several matches complete up to where they differ, and pressing tab again lists the options. Folders and hidden apps are saved across restarts.
 
-The launcher has its own minimal German (QWERTZ) terminal keyboard with a symbol row `- . * / ~`; long-press `a` `o` `u` `s` for `ä` `ö` `ü` `ß`. The system keyboard never pops up. Hardware keyboards work too.
+The launcher has its own minimal German (QWERTZ) terminal keyboard with a symbol row `- . * / ~` and no number row: long-press the top row for digits (`q`→1 … `p`→0), `a`→ä, `s`→ß; on `u` and `o` long-press gives the digit, slide right for ü/ö. Long-press backspace deletes the last word. The system keyboard never pops up. Hardware keyboards work too.
 
 ## Install
 

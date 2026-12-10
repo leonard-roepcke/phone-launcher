@@ -3,7 +3,6 @@ package io.github.leonardroepcke.launcher.ui
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,10 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,7 +50,19 @@ import io.github.leonardroepcke.launcher.core.keyId
 import io.github.leonardroepcke.launcher.core.keyLabel
 import io.github.leonardroepcke.launcher.core.keyWidth
 import io.github.leonardroepcke.launcher.core.keyboardRows
-import io.github.leonardroepcke.launcher.core.longPressAlternative
+import io.github.leonardroepcke.launcher.core.longPressHint
+import io.github.leonardroepcke.launcher.core.longPressOptions
+import io.github.leonardroepcke.launcher.core.optionIndex
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.leonardroepcke.launcher.core.prompt
 import kotlinx.coroutines.delay
 
@@ -64,7 +74,7 @@ internal val dimColor = Color(0xFF808080)
 internal val keyBorder = Color(0xFF1F5F12)
 internal val baseStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = outputColor)
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TerminalScreen(
     state: State,
@@ -74,12 +84,13 @@ fun TerminalScreen(
     onEvent: (Event) -> Unit,
     onNoticeTap: () -> Unit,
     onMedia: (MediaAction) -> Unit,
+    statusBarHeight: Dp,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
-            .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.statusBarsIgnoringVisibility))
+            .windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = statusBarHeight)))
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .semantics { testTagsAsResourceId = true },
     ) {
@@ -146,29 +157,81 @@ private fun TerminalKeyboard(onKey: (Key) -> Unit) {
     }
 }
 
+private val optionWidth = 40.dp
+
 @Composable
 private fun KeyButton(key: Key, modifier: Modifier, onPress: (Key) -> Unit) {
-    val alternative = longPressAlternative(key)
+    val options = longPressOptions(key)
+    val hint = longPressHint(key)
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    var keyHeight by remember { mutableIntStateOf(0) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .height(52.dp)
             .border(1.dp, keyBorder)
-            .pointerInput(key) {
-                detectTapGestures(
-                    onTap = { onPress(key) },
-                    onLongPress = { onPress(alternative ?: key) },
-                )
-            }
+            .onSizeChanged { keyHeight = it.height }
+            .pointerInput(key) { keyGestures(key, options, onPress) { chosen = it } }
             .testTag(keyId(key)),
     ) {
         BasicText(keyLabel(key), style = baseStyle.copy(color = promptColor, fontSize = 18.sp))
-        if (alternative != null) {
+        if (hint.isNotEmpty()) {
             BasicText(
-                keyLabel(alternative),
+                hint,
                 style = baseStyle.copy(color = dimColor, fontSize = 10.sp),
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp),
             )
+        }
+        chosen?.let { OptionPopup(options, it, keyHeight) }
+    }
+}
+
+private suspend fun PointerInputScope.keyGestures(
+    key: Key,
+    options: List<Key>,
+    onPress: (Key) -> Unit,
+    onChoosing: (Int?) -> Unit,
+) = awaitEachGesture {
+    awaitFirstDown()
+    val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+    if (released != null) return@awaitEachGesture onPress(key)
+    if (currentEvent.changes.none { it.pressed }) return@awaitEachGesture
+    if (options.size <= 1) {
+        onPress(options.firstOrNull() ?: key)
+        do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
+        return@awaitEachGesture
+    }
+    var index = 0
+    onChoosing(index)
+    while (true) {
+        val change = awaitPointerEvent().changes.first()
+        index = optionIndex(change.position.x, optionWidth.toPx(), options.size)
+        onChoosing(index)
+        if (!change.pressed) break
+    }
+    onChoosing(null)
+    onPress(options[index])
+}
+
+@Composable
+private fun OptionPopup(options: List<Key>, chosen: Int, keyHeight: Int) {
+    Popup(alignment = Alignment.TopStart, offset = IntOffset(0, -keyHeight - 16)) {
+        Row(modifier = Modifier.background(background).border(1.dp, promptColor)) {
+            options.forEachIndexed { index, option ->
+                val selected = index == chosen
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(width = optionWidth, height = 52.dp)
+                        .background(if (selected) promptColor else background)
+                        .testTag("option-${keyLabel(option)}"),
+                ) {
+                    BasicText(
+                        keyLabel(option),
+                        style = baseStyle.copy(color = if (selected) background else promptColor, fontSize = 20.sp),
+                    )
+                }
+            }
         }
     }
 }

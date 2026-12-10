@@ -34,6 +34,9 @@ import io.github.leonardroepcke.launcher.core.App
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.leonardroepcke.launcher.android.NoticeHub
 import io.github.leonardroepcke.launcher.android.Torch
+import io.github.leonardroepcke.launcher.android.collapseShade
+import io.github.leonardroepcke.launcher.android.statusBarHeightPx
+import androidx.compose.ui.unit.dp
 import io.github.leonardroepcke.launcher.android.applyControl
 import io.github.leonardroepcke.launcher.android.readControls
 import io.github.leonardroepcke.launcher.android.controlMedia
@@ -57,6 +60,8 @@ import io.github.leonardroepcke.launcher.ui.TerminalScreen
 import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val shadeCheckDelayMillis = 150L
 
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
@@ -87,6 +92,7 @@ class MainActivity : ComponentActivity() {
                 dock = pinnedApps(state.config, apps).map { DockIcon(it, iconOf(it)) },
                 apps = apps,
                 onEvent = ::dispatch,
+                statusBarHeight = (statusBarHeightPx(this) / resources.displayMetrics.density).dp,
                 onNoticeTap = ::openLatestNotice,
                 onMedia = { action ->
                     controlMedia(this, action)
@@ -100,6 +106,7 @@ class MainActivity : ComponentActivity() {
                     status = statusLine(LocalDateTime.now(), batteryPercent(this@MainActivity))
                     playing = nowPlaying(this@MainActivity)
                     refreshControls()
+                    closeShadeIfOpen()
                     delay(1000)
                 }
             }
@@ -122,7 +129,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideStatusBar()
+        if (hasFocus) return hideStatusBar()
+        window.decorView.postDelayed(::closeShadeIfOpen, shadeCheckDelayMillis)
+    }
+
+    private fun closeShadeIfOpen() {
+        val resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        if (resumed && !hasWindowFocus()) collapseShade(this)
     }
 
     private fun hideStatusBar() {
