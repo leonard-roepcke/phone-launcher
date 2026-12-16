@@ -22,6 +22,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,11 +116,11 @@ fun TerminalScreen(
 @Composable
 private fun History(history: List<Line>, modifier: Modifier) {
     val listState = rememberLazyListState()
-    LaunchedEffect(history.size) {
-        if (history.isNotEmpty()) listState.scrollToItem(history.lastIndex)
+    SideEffect {
+        if (history.isNotEmpty()) listState.requestScrollToItem(history.lastIndex)
     }
     LazyColumn(state = listState, modifier = modifier.fillMaxWidth()) {
-        items(history) { line ->
+        items(history, contentType = { it.kind }) { line ->
             BasicText(line.text, style = baseStyle.copy(color = colorOf(line.kind)))
         }
     }
@@ -125,7 +129,8 @@ private fun History(history: List<Line>, modifier: Modifier) {
 @Composable
 private fun InputLine(promptText: String, input: String) {
     var cursorVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(input) {
+        cursorVisible = true
         while (true) {
             delay(530)
             cursorVisible = !cursorVisible
@@ -134,16 +139,20 @@ private fun InputLine(promptText: String, input: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         BasicText("$promptText ", style = baseStyle.copy(color = promptColor), modifier = Modifier.testTag("prompt"))
         BasicText(input, style = baseStyle, modifier = Modifier.testTag("input"))
-        BasicText("█", style = baseStyle.copy(color = if (cursorVisible) promptColor else background))
+        BasicText(
+            "█",
+            style = baseStyle.copy(color = promptColor),
+            modifier = Modifier.graphicsLayer { alpha = if (cursorVisible) 1f else 0f },
+        )
     }
 }
 
 @Composable
 private fun TerminalKeyboard(onKey: (Key) -> Unit) {
     val view = LocalView.current
-    val press = { key: Key ->
-        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+    val press: (Key) -> Unit = { key ->
         onKey(key)
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
@@ -165,13 +174,14 @@ private fun KeyButton(key: Key, modifier: Modifier, onPress: (Key) -> Unit) {
     val hint = longPressHint(key)
     var chosen by remember { mutableStateOf<Int?>(null) }
     var keyHeight by remember { mutableIntStateOf(0) }
+    val currentOnPress by rememberUpdatedState(onPress)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .height(52.dp)
             .border(1.dp, keyBorder)
             .onSizeChanged { keyHeight = it.height }
-            .pointerInput(key) { keyGestures(key, options, onPress) { chosen = it } }
+            .pointerInput(key) { keyGestures(key, options, { currentOnPress(it) }) { chosen = it } }
             .testTag(keyId(key)),
     ) {
         BasicText(keyLabel(key), style = baseStyle.copy(color = promptColor, fontSize = 18.sp))
@@ -193,14 +203,27 @@ private suspend fun PointerInputScope.keyGestures(
     onChoosing: (Int?) -> Unit,
 ) = awaitEachGesture {
     awaitFirstDown()
+    val typedOnDown = key != Key.Backspace
+    if (typedOnDown) onPress(key)
     val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
-    if (released != null) return@awaitEachGesture onPress(key)
+    if (released != null) {
+        if (!typedOnDown) onPress(key)
+        return@awaitEachGesture
+    }
     if (currentEvent.changes.none { it.pressed }) return@awaitEachGesture
+    val replace = { option: Key ->
+        if (typedOnDown) onPress(Key.Backspace)
+        onPress(option)
+    }
     if (options.size <= 1) {
-        onPress(options.firstOrNull() ?: key)
+        options.firstOrNull()?.let(replace)
         do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
         return@awaitEachGesture
     }
+    replace(options[chooseOption(options, onChoosing)])
+}
+
+private suspend fun AwaitPointerEventScope.chooseOption(options: List<Key>, onChoosing: (Int?) -> Unit): Int {
     var index = 0
     onChoosing(index)
     while (true) {
@@ -210,7 +233,7 @@ private suspend fun PointerInputScope.keyGestures(
         if (!change.pressed) break
     }
     onChoosing(null)
-    onPress(options[index])
+    return index
 }
 
 @Composable

@@ -14,19 +14,23 @@ sealed interface Resolution {
     data object NotFound : Resolution
 }
 
+private val whitespace = Regex("\\s+")
+
 fun commandName(label: String): String =
-    label.trim().lowercase().replace(Regex("\\s+"), "-")
+    label.trim().lowercase().replace(whitespace, "-")
 
 fun sortedByName(apps: List<App>): List<App> = apps.sortedWith(compareBy({ it.name }, { it.packageName }))
 
 fun withUniqueNames(apps: List<App>): List<App> {
-    val ordered = apps.sortedWith(compareBy({ commandName(it.label) }, { it.packageName }, { it.activityName }))
-    val named = ordered.fold(Pair(emptyList<App>(), emptySet<String>())) { (done, taken), app ->
-        val base = commandName(app.label)
+    val ordered = apps
+        .map { commandName(it.label) to it }
+        .sortedWith(compareBy({ it.first }, { it.second.packageName }, { it.second.activityName }))
+    val taken = HashSet<String>(ordered.size * 2)
+    return ordered.map { (base, app) ->
         val name = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base-$it" }.first { it !in taken }
-        Pair(done + app.copy(name = name), taken + name)
+        taken += name
+        app.copy(name = name)
     }
-    return named.first
 }
 
 fun displayName(app: App, config: Config): String = if (isHidden(config, app)) ".${app.name}" else app.name

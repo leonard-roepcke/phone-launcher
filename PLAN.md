@@ -89,6 +89,7 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.5: the status bar is hidden while the launcher is shown (transient on swipe); other apps keep theirs.
 - v0.5: keyboard rows have at most 10 keys (52dp tall, 6–8dp gaps); ä ö ü ß are long-press on a o u s, shown as small hints on those keys.
 - Back does nothing on the home screen.
+- Performance (see `docs/performance.md`): no binder calls or disk I/O on the main thread while typing or on Home. The app list lives in a process-wide `AppCatalog` (cached in `filesDir/apps.tsv`, refreshed in the background on resume and package broadcasts); config/session writes go through a background `DiskWriter`; keys fire on pointer down (long-press corrects with ⌫ + option; only ⌫ fires on release); release ships a baseline profile.
 - The launcher hides itself from `ls`.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.
 - Release signing key lives outside the repo at `~/.android/keystores/phone-launcher.jks` (+ `.env` with passwords) and as GitHub secrets. Losing it means users must uninstall before updating.
