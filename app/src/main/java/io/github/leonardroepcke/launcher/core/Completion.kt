@@ -29,6 +29,7 @@ private fun completionCandidates(words: List<String>, apps: List<App>, config: C
         "mkdir" -> emptyList()
         "bt", "bluetooth", "torch", "dnd" -> listOf("on", "off")
         "bright", "vol" -> emptyList()
+        "theme" -> themeNames
         "ls", "mv" -> folders + if (dotted) hidden else visible
         else -> openable()
     }

@@ -58,6 +58,7 @@ val helpLines: List<String> = listOf(
     "unpin <app>     remove dock icon",
     "notifs          list notifications",
     "ctl             control center",
+    "theme [name]    list or switch colors",
     "bt|torch|dnd    toggle, or bt on / off",
     "wifi            open the wifi panel",
     "bright|vol <n>  0-100, + or -",

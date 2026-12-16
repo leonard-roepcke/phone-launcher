@@ -26,8 +26,6 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,17 +39,6 @@ import io.github.leonardroepcke.launcher.core.nowPlayingLine
 data class TopBarState(val status: String, val nowPlaying: NowPlaying?, val notice: String?)
 
 data class DockIcon(val app: App, val icon: ImageBitmap?)
-
-private val terminalTint = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            0.087f, 0.170f, 0.033f, 0f, 0f,
-            0.289f, 0.566f, 0.110f, 0f, 0f,
-            0.045f, 0.088f, 0.017f, 0f, 0f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)
 
 @Composable
 fun TopBar(bar: TopBarState, onNoticeTap: () -> Unit, onMedia: (MediaAction) -> Unit, onSwipe: (Boolean) -> Unit) {
@@ -96,7 +83,7 @@ private fun MediaLine(nowPlaying: NowPlaying, onMedia: (MediaAction) -> Unit) {
 private fun MediaButton(label: String, tag: String, onTap: () -> Unit) {
     BasicText(
         "[$label]",
-        style = baseStyle.copy(color = promptColor),
+        style = baseStyle.copy(color = accentColor),
         modifier = Modifier.clickable(onClick = onTap).padding(horizontal = 6.dp, vertical = 2.dp).testTag(tag),
     )
 }
@@ -131,7 +118,7 @@ private fun DockButton(dockIcon: DockIcon, onTap: (App) -> Unit) {
         .testTag("pin-${dockIcon.app.name}")
     val icon = dockIcon.icon
     if (icon != null) {
-        Image(icon, contentDescription = dockIcon.app.name, colorFilter = terminalTint, modifier = modifier)
+        Image(icon, contentDescription = dockIcon.app.name, colorFilter = iconTint, modifier = modifier)
         return
     }
     Box(modifier.border(1.dp, keyBorder), contentAlignment = Alignment.Center) {

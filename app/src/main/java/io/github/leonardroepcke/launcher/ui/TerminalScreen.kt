@@ -35,8 +35,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.leonardroepcke.launcher.core.App
@@ -65,14 +63,6 @@ import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.leonardroepcke.launcher.core.prompt
 import kotlinx.coroutines.delay
-
-internal val background = Color.Black
-internal val promptColor = Color(0xFF4AF626)
-internal val outputColor = Color(0xFFD0D0D0)
-internal val errorColor = Color(0xFFFF5555)
-internal val dimColor = Color(0xFF808080)
-internal val keyBorder = Color(0xFF1F5F12)
-internal val baseStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = outputColor)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -169,12 +159,13 @@ private fun KeyButton(key: Key, modifier: Modifier, onPress: (Key) -> Unit) {
         contentAlignment = Alignment.Center,
         modifier = modifier
             .height(52.dp)
+            .background(keyBackground)
             .border(1.dp, keyBorder)
             .onSizeChanged { keyHeight = it.height }
             .pointerInput(key) { keyGestures(key, options, onPress) { chosen = it } }
             .testTag(keyId(key)),
     ) {
-        BasicText(keyLabel(key), style = baseStyle.copy(color = promptColor, fontSize = 18.sp))
+        BasicText(keyLabel(key), style = baseStyle.copy(color = keyTextColor, fontSize = 18.sp))
         if (hint.isNotEmpty()) {
             BasicText(
                 hint,
@@ -216,19 +207,19 @@ private suspend fun PointerInputScope.keyGestures(
 @Composable
 private fun OptionPopup(options: List<Key>, chosen: Int, keyHeight: Int) {
     Popup(alignment = Alignment.TopStart, offset = IntOffset(0, -keyHeight - 16)) {
-        Row(modifier = Modifier.background(background).border(1.dp, promptColor)) {
+        Row(modifier = Modifier.background(background).border(1.dp, accentColor)) {
             options.forEachIndexed { index, option ->
                 val selected = index == chosen
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(width = optionWidth, height = 52.dp)
-                        .background(if (selected) promptColor else background)
+                        .background(if (selected) accentColor else background)
                         .testTag("option-${keyLabel(option)}"),
                 ) {
                     BasicText(
                         keyLabel(option),
-                        style = baseStyle.copy(color = if (selected) background else promptColor, fontSize = 20.sp),
+                        style = baseStyle.copy(color = if (selected) background else accentColor, fontSize = 20.sp),
                     )
                 }
             }
@@ -236,6 +227,7 @@ private fun OptionPopup(options: List<Key>, chosen: Int, keyHeight: Int) {
     }
 }
 
+@Composable
 private fun colorOf(kind: LineKind): Color = when (kind) {
     LineKind.Prompt -> promptColor
     LineKind.Output -> outputColor

@@ -6,7 +6,6 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +56,9 @@ import io.github.leonardroepcke.launcher.core.State
 import io.github.leonardroepcke.launcher.core.reduce
 import io.github.leonardroepcke.launcher.core.statusLine
 import io.github.leonardroepcke.launcher.ui.TerminalScreen
+import io.github.leonardroepcke.launcher.ui.TerminalTheme
+import io.github.leonardroepcke.launcher.android.applySystemBars
+import io.github.leonardroepcke.launcher.core.themeOf
 import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,27 +80,29 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        val config = loadConfig(this)
+        applySystemBars(this, themeOf(config).palette)
         super.onCreate(savedInstanceState)
         Torch.watch(this)
-        val config = loadConfig(this)
         val session = loadSession(this, config)
         state = state.copy(config = config, history = session.history, cwd = session.cwd)
         setContent {
             BackHandler {}
-            TerminalScreen(
-                state = state,
-                bar = TopBarState(status, playing, noticeSummary(state.notices, state.noticeAccess)),
-                dock = pinnedApps(state.config, apps).map { DockIcon(it, iconOf(it)) },
-                apps = apps,
-                onEvent = ::dispatch,
-                statusBarHeight = (statusBarHeightPx(this) / resources.displayMetrics.density).dp,
-                onNoticeTap = ::openLatestNotice,
-                onMedia = { action ->
-                    controlMedia(this, action)
-                    playing = nowPlaying(this)
-                },
-            )
+            TerminalTheme(themeOf(state.config)) {
+                TerminalScreen(
+                    state = state,
+                    bar = TopBarState(status, playing, noticeSummary(state.notices, state.noticeAccess)),
+                    dock = pinnedApps(state.config, apps).map { DockIcon(it, iconOf(it)) },
+                    apps = apps,
+                    onEvent = ::dispatch,
+                    statusBarHeight = (statusBarHeightPx(this) / resources.displayMetrics.density).dp,
+                    onNoticeTap = ::openLatestNotice,
+                    onMedia = { action ->
+                        controlMedia(this, action)
+                        playing = nowPlaying(this)
+                    },
+                )
+            }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -176,6 +180,7 @@ class MainActivity : ComponentActivity() {
         val previous = state
         state = reduce(state, event)
         if (state.config != previous.config) saveConfig(this, state.config)
+        if (state.config.theme != previous.config.theme) applySystemBars(this, themeOf(state.config).palette)
         if (state.history != previous.history || state.cwd != previous.cwd) saveSession(this, Session(state.history, state.cwd))
         when (val effect = state.effect) {
             null -> Unit

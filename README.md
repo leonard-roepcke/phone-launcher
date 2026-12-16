@@ -35,6 +35,7 @@ $ open sig       ([tab] → open signal)
 | `bt`, `torch`, `dnd` `[on\|off]` | toggle bluetooth, flashlight, do-not-disturb |
 | `wifi` | open the system wifi panel (Android 10+ doesn't let apps switch wifi) |
 | `bright`, `vol` `<0-100\|+\|->` | screen brightness, media volume |
+| `theme` | list color themes (`*` marks the current one); `theme <name>` switches instantly and is saved |
 | `notifs` | list notifications (first time: opens the settings to allow notification access) |
 | `home` | make Term Launcher the default home app (opens the system popup) |
 | `help` | show the commands |
@@ -47,6 +48,8 @@ Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` →
 The terminal remembers its history and current folder when you open an app and come back, even if Android killed the launcher in between. The phone's status bar is hidden on the home screen (the terminal has its own); Android's pull-down shade (notifications, quick settings) is closed again immediately while the terminal is open; use the terminal's own top bar and `ctl` instead.
 
 The terminal's own top bar shows the time, date and battery, then what is playing (`♪ artist - title` with `[|<] [||] [>|]` controls) and the latest notification (`[3] signal: anna - hi`, tap to open it). Music and notifications need notification access, which `notifs` asks for.
+
+Themes: `green` (default), `amber`, `tokyo-night`, `gruvbox`, `catppuccin-mocha`, `nord`, `solarized-light`. A theme colors the terminal, keyboard, dock icons and the system navigation bar; `theme <tab>` completes the names.
 
 `tab` works like in a shell: one match completes it, several matches complete up to where they differ, and pressing tab again lists the options. Folders and hidden apps are saved across restarts.
 

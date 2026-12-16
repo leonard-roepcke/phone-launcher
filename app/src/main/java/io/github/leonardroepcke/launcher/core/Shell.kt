@@ -20,9 +20,16 @@ fun execute(command: Command, apps: List<App>, config: Config, cwd: String?): Ou
         is Command.Unhide -> setHidden(command.patterns, apps, config, cwd, hide = false)
         is Command.Pin -> setPinned(command.patterns, apps, config, cwd, pin = true)
         is Command.Unpin -> setPinned(command.patterns, apps, config, cwd, pin = false)
+        is Command.Theme -> switchTheme(command.name, config, cwd)
         is Command.Usage -> unchanged.copy(lines = listOf(error(command.text)))
         else -> unchanged
     }
+}
+
+private fun switchTheme(name: String?, config: Config, cwd: String?): Outcome {
+    if (name == null) return Outcome(themeListLines(themeOf(config).name).map { output(it) }, config, cwd)
+    val theme = themeNamed(name) ?: return Outcome(listOf(error("theme: unknown: $name (type theme to list)")), config, cwd)
+    return Outcome(listOf(output("theme: ${theme.name}")), config.copy(theme = theme.name), cwd)
 }
 
 private fun changeDirectory(target: String?, config: Config, cwd: String?): Outcome {

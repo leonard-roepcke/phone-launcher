@@ -68,7 +68,7 @@ private fun LevelRow(level: Level, percent: Int?, onControl: (ControlAction) -> 
 private fun PanelButton(label: String, tag: String, onTap: () -> Unit) {
     BasicText(
         label,
-        style = baseStyle.copy(color = promptColor),
+        style = baseStyle.copy(color = accentColor),
         modifier = Modifier.clickable(onClick = onTap).padding(horizontal = 8.dp, vertical = 6.dp).testTag(tag),
     )
 }
