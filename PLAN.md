@@ -95,6 +95,7 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.9: pipes only feed `grep [-v]` (case-insensitive substring, chainable). Sources: `ls` (one entry per line, like real `ls` into a pipe), `help`, `notifs`, `alias`; error lines pass through unfiltered; any other source prints an error and does nothing.
 - v0.9: ↑/↓ recall (bash-like, draft restored past the newest) sits in the bottom row (`- . * / ~ space ↑ ↓ enter`); last 100 inputs are saved as `recall` rows in session.tsv. `|` and `=` are long-press on `/` and `-`.
 - Back does nothing on the home screen.
+- Performance (see `docs/performance.md`): no binder calls or disk I/O on the main thread while typing or on Home. The app list lives in a process-wide `AppCatalog` (cached in `filesDir/apps.tsv`, refreshed in the background on resume and package broadcasts); config/session writes go through a background `DiskWriter`; keys fire on pointer down (long-press corrects with ⌫ + option; only ⌫ fires on release); release ships a baseline profile.
 - The launcher hides itself from `ls`.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.
 - Release signing key lives outside the repo at `~/.android/keystores/phone-launcher.jks` (+ `.env` with passwords) and as GitHub secrets. Losing it means users must uninstall before updating.

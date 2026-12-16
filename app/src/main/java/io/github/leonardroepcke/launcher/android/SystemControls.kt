@@ -26,16 +26,27 @@ import io.github.leonardroepcke.launcher.core.targetSwitch
 private const val maxBrightness = 255
 
 object Torch {
-    var on = false
+    @Volatile var on = false
         private set
 
+    @Volatile private var watching = false
+
+    @Volatile private var cachedCamera: Result<String?>? = null
+
     fun watch(context: Context) {
-        val manager = context.getSystemService(CameraManager::class.java) ?: return
+        if (watching) return
+        watching = true
+        val manager = context.applicationContext.getSystemService(CameraManager::class.java) ?: return
         manager.registerTorchCallback(object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                 on = enabled
             }
         }, Handler(Looper.getMainLooper()))
+    }
+
+    fun camera(context: Context): String? {
+        cachedCamera?.let { return it.getOrNull() }
+        return findTorchCamera(context).also { cachedCamera = Result.success(it) }
     }
 }
 
@@ -84,7 +95,9 @@ private fun setBluetooth(context: Context, on: Boolean): String {
     return openPanel(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "bluetooth: opened settings")
 }
 
-private fun torchCamera(context: Context): String? {
+private fun torchCamera(context: Context): String? = Torch.camera(context)
+
+private fun findTorchCamera(context: Context): String? {
     val manager = context.getSystemService(CameraManager::class.java) ?: return null
     return runCatching {
         manager.cameraIdList.firstOrNull {

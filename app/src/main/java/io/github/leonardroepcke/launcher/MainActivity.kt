@@ -18,7 +18,8 @@ import io.github.leonardroepcke.launcher.android.homeRoleIntent
 import io.github.leonardroepcke.launcher.android.isDefaultHome
 import io.github.leonardroepcke.launcher.android.keyOf
 import io.github.leonardroepcke.launcher.android.launchApp
-import io.github.leonardroepcke.launcher.android.loadApps
+import io.github.leonardroepcke.launcher.android.AppCatalog
+import io.github.leonardroepcke.launcher.android.pollSystem
 import io.github.leonardroepcke.launcher.android.loadConfig
 import io.github.leonardroepcke.launcher.android.loadSession
 import io.github.leonardroepcke.launcher.android.saveSession
@@ -45,11 +46,11 @@ import io.github.leonardroepcke.launcher.core.output
 import io.github.leonardroepcke.launcher.android.readControls
 import io.github.leonardroepcke.launcher.android.controlMedia
 import io.github.leonardroepcke.launcher.android.hasNoticeAccess
-import io.github.leonardroepcke.launcher.android.loadIcon
 import io.github.leonardroepcke.launcher.android.noticeAccessIntent
 import io.github.leonardroepcke.launcher.android.nowPlaying
 import io.github.leonardroepcke.launcher.android.openNotification
 import io.github.leonardroepcke.launcher.android.toNotice
+import io.github.leonardroepcke.launcher.core.MediaAction
 import io.github.leonardroepcke.launcher.core.NowPlaying
 import io.github.leonardroepcke.launcher.core.noticeSummary
 import io.github.leonardroepcke.launcher.core.pinnedApps
@@ -60,14 +61,17 @@ import io.github.leonardroepcke.launcher.core.Event
 import io.github.leonardroepcke.launcher.core.Line
 import io.github.leonardroepcke.launcher.core.State
 import io.github.leonardroepcke.launcher.core.reduce
-import io.github.leonardroepcke.launcher.core.statusLine
 import io.github.leonardroepcke.launcher.ui.TerminalScreen
 import io.github.leonardroepcke.launcher.ui.TerminalTheme
 import io.github.leonardroepcke.launcher.android.applySystemBars
 import io.github.leonardroepcke.launcher.core.themeOf
-import java.time.LocalDateTime
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val shadeCheckDelayMillis = 150L
 
@@ -76,7 +80,9 @@ class MainActivity : ComponentActivity() {
     private var apps by mutableStateOf(emptyList<App>())
     private var status by mutableStateOf("")
     private var playing by mutableStateOf<NowPlaying?>(null)
-    private val icons = mutableMapOf<String, ImageBitmap?>()
+    private var icons by mutableStateOf(emptyMap<String, ImageBitmap?>())
+    private var noticeJob: Job? = null
+    private var controlsJob: Job? = null
 
     private var awaitingHomeResult = false
 
@@ -91,50 +97,72 @@ class MainActivity : ComponentActivity() {
         val config = loadConfig(this)
         applySystemBars(this, themeOf(config).palette)
         super.onCreate(savedInstanceState)
-        Torch.watch(this)
+        AppCatalog.start(this)
+        apps = AppCatalog.apps.value
         val session = loadSession(this, config)
         state = state.copy(config = config, history = session.history, cwd = session.cwd, recall = Recall(session.recall))
+        val statusBarHeight = (statusBarHeightPx(this) / resources.displayMetrics.density).dp
+        val iconSizePx = (40 * resources.displayMetrics.density).toInt()
         setContent {
             BackHandler {}
+            val pinned = remember(state.config.pinned, apps) { pinnedApps(state.config, apps) }
+            LaunchedEffect(pinned, icons) { AppCatalog.loadIcons(this@MainActivity, pinned, iconSizePx) }
+            val dock = remember(pinned, icons) { pinned.map { DockIcon(it, icons[it.key]) } }
+            val notice = remember(state.notices, state.noticeAccess) { noticeSummary(state.notices, state.noticeAccess) }
             TerminalTheme(themeOf(state.config)) {
                 TerminalScreen(
                     state = state,
-                    bar = TopBarState(status, playing, noticeSummary(state.notices, state.noticeAccess)),
-                    dock = pinnedApps(state.config, apps).map { DockIcon(it, iconOf(it)) },
+                    bar = TopBarState(status, playing, notice),
+                    dock = dock,
                     apps = apps,
                     onEvent = ::dispatch,
-                    statusBarHeight = (statusBarHeightPx(this) / resources.displayMetrics.density).dp,
+                    statusBarHeight = statusBarHeight,
                     onNoticeTap = ::openLatestNotice,
-                    onMedia = { action ->
-                        controlMedia(this, action)
-                        playing = nowPlaying(this)
-                    },
+                    onMedia = ::controlPlayer,
                 )
             }
         }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    status = statusLine(LocalDateTime.now(), batteryPercent(this@MainActivity))
-                    playing = nowPlaying(this@MainActivity)
-                    refreshControls()
-                    closeShadeIfOpen()
-                    delay(1000)
-                }
-            }
-        }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                NoticeHub.notifications.collect { refreshNotices() }
-            }
-        }
+        window.decorView.post { Torch.watch(this) }
+        collectWhileStarted()
         if (savedInstanceState == null && !isDefaultHome(this)) requestHome()
+    }
+
+    private fun collectWhileStarted() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { AppCatalog.apps.collect { apps = it } }
+                launch { AppCatalog.icons.collect { icons = it } }
+                launch { NoticeHub.notifications.collect { refreshNotices() } }
+                pollEverySecond()
+            }
+        }
+    }
+
+    private suspend fun pollEverySecond() {
+        while (true) {
+            val withControls = state.panelOpen
+            val snapshot = withContext(Dispatchers.Default) { pollSystem(applicationContext, withControls) }
+            status = snapshot.status
+            playing = snapshot.playing
+            snapshot.controls?.let { if (it != state.controls) dispatch(Event.ControlsChanged(it)) }
+            closeShadeIfOpen()
+            delay(1000)
+        }
+    }
+
+    private fun controlPlayer(action: MediaAction) {
+        lifecycleScope.launch {
+            playing = withContext(Dispatchers.Default) {
+                controlMedia(applicationContext, action)
+                nowPlaying(applicationContext)
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        apps = loadApps(this)
         hideStatusBar()
+        AppCatalog.refresh(this)
         refreshNotices()
         if (!awaitingHomeResult) reportPendingHomeRequest()
     }
@@ -157,22 +185,28 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshNotices() {
-        val notices = NoticeHub.notifications.value.map { toNotice(this, it) }
-        dispatch(Event.NoticesChanged(notices, hasNoticeAccess(this)))
+        noticeJob?.cancel()
+        noticeJob = lifecycleScope.launch {
+            val event = withContext(Dispatchers.Default) {
+                val notices = NoticeHub.notifications.value.map { toNotice(applicationContext, it) }
+                Event.NoticesChanged(notices, hasNoticeAccess(applicationContext))
+            }
+            dispatch(event)
+        }
     }
 
     private fun refreshControls() {
-        val controls = readControls(this)
-        if (controls != state.controls) dispatch(Event.ControlsChanged(controls))
+        controlsJob?.cancel()
+        controlsJob = lifecycleScope.launch {
+            val controls = withContext(Dispatchers.Default) { readControls(applicationContext) }
+            if (controls != state.controls) dispatch(Event.ControlsChanged(controls))
+        }
     }
 
     private fun openLatestNotice() {
         if (!state.noticeAccess) return startActivity(noticeAccessIntent())
         NoticeHub.notifications.value.firstOrNull()?.let(::openNotification)
     }
-
-    private fun iconOf(app: App): ImageBitmap? =
-        icons.getOrPut(app.key) { loadIcon(this, app, (40 * resources.displayMetrics.density).toInt()) }
 
     private fun reportPendingHomeRequest() {
         if (takeHomeRequestPending(this)) dispatch(Event.HomeChecked(isDefaultHome(this)))
@@ -187,6 +221,7 @@ class MainActivity : ComponentActivity() {
     private fun dispatch(event: Event) {
         val previous = state
         state = reduce(state, event)
+        if (state.panelOpen && !previous.panelOpen) refreshControls()
         if (state.config != previous.config) saveConfig(this, state.config)
         if (state.config.theme != previous.config.theme) applySystemBars(this, themeOf(state.config).palette)
         if (state.history != previous.history || state.cwd != previous.cwd) saveSession(this, Session(state.history, state.cwd, state.recall.entries))
