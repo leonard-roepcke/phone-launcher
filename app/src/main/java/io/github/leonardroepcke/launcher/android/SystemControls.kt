@@ -2,8 +2,11 @@ package io.github.leonardroepcke.launcher.android
 
 import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -42,6 +45,7 @@ fun readControls(context: Context): Controls = Controls(
         Switch.Bluetooth to runCatching { BluetoothAdapter.getDefaultAdapter()?.isEnabled }.getOrNull(),
         Switch.Torch to if (torchCamera(context) == null) null else Torch.on,
         Switch.Dnd to dndOn(context),
+        Switch.Hotspot to hotspotOn(context),
     ),
     levels = mapOf(Level.Brightness to brightness(context), Level.Volume to volume(context)),
 )
@@ -62,6 +66,7 @@ private fun flip(context: Context, action: ControlAction.Flip): String {
         Switch.Bluetooth -> setBluetooth(context, on)
         Switch.Torch -> setTorch(context, on)
         Switch.Dnd -> setDnd(context, on)
+        Switch.Hotspot -> openHotspotSettings(context)
     }
 }
 
@@ -108,6 +113,44 @@ private fun setDnd(context: Context, on: Boolean): String {
     val filter = if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL
     manager.setInterruptionFilter(filter)
     return "dnd: ${stateWord(on)}"
+}
+
+private const val apStateAction = "android.net.wifi.WIFI_AP_STATE_CHANGED"
+private const val apStateExtra = "wifi_state"
+private const val apStateEnabled = 13
+private const val apStateEnabling = 12
+
+private val tetherScreens = listOf(
+    "com.android.settings.TetherSettings",
+    "com.android.settings.Settings\$TetherSettingsActivity",
+)
+
+private fun hotspotOn(context: Context): Boolean? = hotspotByReflection(context) ?: hotspotBySticky(context)
+
+private fun hotspotByReflection(context: Context): Boolean? = runCatching {
+    val manager = context.applicationContext.getSystemService(WifiManager::class.java)
+    WifiManager::class.java.getMethod("isWifiApEnabled").invoke(manager) as? Boolean
+}.getOrNull()
+
+private fun hotspotBySticky(context: Context): Boolean? {
+    val sticky = runCatching { context.registerReceiver(null, IntentFilter(apStateAction)) }.getOrNull() ?: return null
+    val state = sticky.getIntExtra(apStateExtra, -1).takeIf { it >= 0 } ?: return null
+    return state == apStateEnabled || state == apStateEnabling
+}
+
+private fun openHotspotSettings(context: Context): String {
+    val opened = tetherScreens.any { tryStart(context, Intent().setComponent(ComponentName("com.android.settings", it))) }
+    if (opened) return "hotspot: opened tethering settings"
+    return openPanel(context, Intent(Settings.ACTION_WIRELESS_SETTINGS), "hotspot: opened wireless settings")
+}
+
+private fun tryStart(context: Context, intent: Intent): Boolean = try {
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    true
+} catch (failure: ActivityNotFoundException) {
+    false
+} catch (failure: SecurityException) {
+    false
 }
 
 private fun brightness(context: Context): Int? =

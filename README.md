@@ -34,8 +34,10 @@ $ open sig       ([tab] → open signal)
 | `ctl` | terminal-style control center (also: swipe down on the top bar) |
 | `bt`, `torch`, `dnd` `[on\|off]` | toggle bluetooth, flashlight, do-not-disturb |
 | `wifi` | open the system wifi panel (Android 10+ doesn't let apps switch wifi) |
+| `hotspot` | open the hotspot/tethering settings (apps can't switch the hotspot); `ctl` shows whether it is on |
 | `bright`, `vol` `<0-100\|+\|->` | screen brightness, media volume |
 | `theme` | list color themes (`*` marks the current one); `theme <name>` switches instantly and is saved |
+| `call <name>` | call a contact by name or prefix (`call anna`, `call müller`); `call 0151 123` calls a number. First time: asks for contacts and phone access; without phone access it opens the dialer with the number filled in |
 | `notifs` | list notifications (first time: opens the settings to allow notification access) |
 | `home` | make Term Launcher the default home app (opens the system popup) |
 | `help` | show the commands |

@@ -37,6 +37,10 @@ import io.github.leonardroepcke.launcher.android.collapseShade
 import io.github.leonardroepcke.launcher.android.statusBarHeightPx
 import androidx.compose.ui.unit.dp
 import io.github.leonardroepcke.launcher.android.applyControl
+import io.github.leonardroepcke.launcher.android.callPermissions
+import io.github.leonardroepcke.launcher.android.placeCall
+import io.github.leonardroepcke.launcher.core.contactsHint
+import io.github.leonardroepcke.launcher.core.output
 import io.github.leonardroepcke.launcher.android.readControls
 import io.github.leonardroepcke.launcher.android.controlMedia
 import io.github.leonardroepcke.launcher.android.hasNoticeAccess
@@ -52,6 +56,7 @@ import io.github.leonardroepcke.launcher.ui.DockIcon
 import io.github.leonardroepcke.launcher.ui.TopBarState
 import io.github.leonardroepcke.launcher.core.Effect
 import io.github.leonardroepcke.launcher.core.Event
+import io.github.leonardroepcke.launcher.core.Line
 import io.github.leonardroepcke.launcher.core.State
 import io.github.leonardroepcke.launcher.core.reduce
 import io.github.leonardroepcke.launcher.core.statusLine
@@ -78,6 +83,8 @@ class MainActivity : ComponentActivity() {
         awaitingHomeResult = false
         reportPendingHomeRequest()
     }
+
+    private val callRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val config = loadConfig(this)
@@ -189,6 +196,7 @@ class MainActivity : ComponentActivity() {
                 dispatch(Event.ControlDone(applyControl(this, effect.action)))
                 refreshControls()
             }
+            is Effect.Call -> dispatch(Event.CallDone(placeCall(this, effect.query) ?: requestCallAccess()))
             Effect.OpenNoticeAccess -> {
                 startActivity(noticeAccessIntent())
                 dispatch(Event.NoticeAccessRequested)
@@ -198,6 +206,11 @@ class MainActivity : ComponentActivity() {
                 dispatch(Event.HomeRequested)
             }
         }
+    }
+
+    private fun requestCallAccess(): Line {
+        callRequest.launch(callPermissions)
+        return output(contactsHint)
     }
 
     private fun requestHome() {

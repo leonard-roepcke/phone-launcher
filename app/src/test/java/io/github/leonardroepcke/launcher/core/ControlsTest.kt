@@ -71,4 +71,14 @@ class ControlsTest {
     }
 
     @Test fun tabCompletesOnOff() = assertEquals("bt off", complete("bt of", testApps, visibleConfig).input)
+
+    @Test fun hotspotParses() = assertEquals(Command.Control(ControlAction.Flip(Switch.Hotspot, null)), parse("hotspot"))
+
+    @Test fun hotspotRejectsJunk() = assertEquals(Command.Usage("usage: hotspot [on|off]"), parse("hotspot now"))
+
+    @Test fun hotspotBox() = assertEquals("[-] hotspot", switchLine(Switch.Hotspot, null))
+
+    @Test fun hotspotInPanel() = assertTrue("[x] hotspot" in controlLines(Controls(switches = mapOf(Switch.Hotspot to true))))
+
+    @Test fun hotspotIsCommand() = assertTrue("hotspot" in commandNames)
 }
