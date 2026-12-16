@@ -105,6 +105,5 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - Phone: turn on USB debugging (Settings → About → tap Build number 7×), run `adb install`, press Home, pick the launcher as the default, and launch 3 apps.
 - EMUI check: the launcher must survive a reboot and stay the default home app.
 
-## Later ideas (not v1)
-Aliases, `call <contact>`, pipes like `ls | grep sp`, command history with ↑.
-`call <contact>` and color themes.
+## Later ideas
+All earlier ideas shipped in v0.9 (aliases, `call`, pipes, ↑ history, themes).
