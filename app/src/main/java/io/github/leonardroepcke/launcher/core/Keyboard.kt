@@ -42,7 +42,7 @@ fun keyLabel(key: Key): String = when (key) {
     is Key.Character -> key.char.toString()
     Key.Space -> "space"
     Key.Backspace -> "⌫"
-    Key.Enter -> "enter"
+    Key.Enter -> "⏎"
     Key.Tab -> "tab"
     Key.DeleteWord -> "⌫word"
     Key.Up -> "↑"

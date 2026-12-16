@@ -103,4 +103,7 @@ class KeyboardTest {
         assertEquals(listOf(Key.Character('|')), longPressOptions(Key.Character('/')))
         assertEquals(listOf(Key.Character('=')), longPressOptions(Key.Character('-')))
     }
+
+    @Test fun labelsFitTheirKeyWidth() =
+        keyboardRows.flatten().forEach { key -> assertTrue(keyId(key), keyLabel(key).length <= 2 * keyWidth(key)) }
 }
