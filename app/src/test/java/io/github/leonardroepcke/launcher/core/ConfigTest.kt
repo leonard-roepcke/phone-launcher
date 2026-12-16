@@ -11,6 +11,7 @@ class ConfigTest {
         shown = setOf(maps.key),
         placement = mapOf(signal.key to "chat", spotify.key to "music"),
         pinned = listOf(spotify.key, maps.key),
+        aliases = mapOf("ll" to "ls -l", "lg" to "ls * | grep"),
     )
 
     @Test fun roundTrips() = assertEquals(config, decodeConfig(encodeConfig(config)))
@@ -18,6 +19,11 @@ class ConfigTest {
     @Test fun emptyTextIsEmptyConfig() = assertEquals(Config(), decodeConfig(""))
 
     @Test fun garbageLinesAreIgnored() = assertEquals(Config(folders = setOf("a")), decodeConfig("x\nfolder\ta\nplace\tk\tmissing"))
+
+    @Test fun oldConfigWithoutAliasesLoads() = assertEquals(
+        Config(folders = setOf("chat"), pinned = listOf("a/b")),
+        decodeConfig("folder\tchat\npin\ta/b"),
+    )
 
     @Test fun globStar() = assertTrue(globMatches("s*", "spotify"))
 

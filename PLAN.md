@@ -88,6 +88,9 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.5: history + cwd are saved to `filesDir/session.tsv` in `onStop` and restored in `onCreate`, so they survive app switches and process death (EMUI kills background launchers).
 - v0.5: the status bar is hidden while the launcher is shown (transient on swipe); other apps keep theirs.
 - v0.5: keyboard rows have at most 10 keys (52dp tall, 6–8dp gaps); ä ö ü ß are long-press on a o u s, shown as small hints on those keys.
+- v0.9: `o` = `open`. Aliases live in config.tsv (`alias\tname\tcommand`); only the first word is expanded, chains allowed, each alias at most once per expansion (no loops); `alias`/`unalias` can't be aliased. Expansion happens before pipe splitting, so `alias lg=ls * | grep` works.
+- v0.9: pipes only feed `grep [-v]` (case-insensitive substring, chainable). Sources: `ls` (one entry per line, like real `ls` into a pipe), `help`, `notifs`, `alias`; error lines pass through unfiltered; any other source prints an error and does nothing.
+- v0.9: ↑/↓ recall (bash-like, draft restored past the newest) sits in the bottom row (`- . * / ~ space ↑ ↓ enter`); last 100 inputs are saved as `recall` rows in session.tsv. `|` and `=` are long-press on `/` and `-`.
 - Back does nothing on the home screen.
 - The launcher hides itself from `ls`.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.
@@ -99,4 +102,4 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - EMUI check: the launcher must survive a reboot and stay the default home app.
 
 ## Later ideas (not v1)
-Aliases, `call <contact>`, pipes like `ls | grep sp`, command history with ↑, and color themes.
+`call <contact>` and color themes.

@@ -23,6 +23,7 @@ import io.github.leonardroepcke.launcher.android.loadApps
 import io.github.leonardroepcke.launcher.android.loadConfig
 import io.github.leonardroepcke.launcher.android.loadSession
 import io.github.leonardroepcke.launcher.android.saveSession
+import io.github.leonardroepcke.launcher.core.Recall
 import io.github.leonardroepcke.launcher.core.Session
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -83,7 +84,7 @@ class MainActivity : ComponentActivity() {
         Torch.watch(this)
         val config = loadConfig(this)
         val session = loadSession(this, config)
-        state = state.copy(config = config, history = session.history, cwd = session.cwd)
+        state = state.copy(config = config, history = session.history, cwd = session.cwd, recall = Recall(session.recall))
         setContent {
             BackHandler {}
             TerminalScreen(
@@ -176,7 +177,7 @@ class MainActivity : ComponentActivity() {
         val previous = state
         state = reduce(state, event)
         if (state.config != previous.config) saveConfig(this, state.config)
-        if (state.history != previous.history || state.cwd != previous.cwd) saveSession(this, Session(state.history, state.cwd))
+        if (state.history != previous.history || state.cwd != previous.cwd) saveSession(this, Session(state.history, state.cwd, state.recall.entries))
         when (val effect = state.effect) {
             null -> Unit
             is Effect.Launch -> dispatch(Event.LaunchFinished(effect.app, launchApp(this, effect.app)))

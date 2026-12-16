@@ -21,7 +21,7 @@ private fun completionCandidates(words: List<String>, apps: List<App>, config: C
     val hidden = hiddenApps.map { ".${it.name}" }
     val folders = config.folders.map { "$it/" }
     val openable = { openCandidates(words.last(), apps, config, cwd) }
-    if (words.size == 1) return (commandNames + openable()).distinct().sorted()
+    if (words.size == 1) return (commandNames + config.aliases.keys + openable()).distinct().sorted()
     val candidates = when (words.first().lowercase()) {
         "cd", "rmdir" -> folders
         "unhide" -> if (dotted) hidden else hiddenApps.map { it.name }

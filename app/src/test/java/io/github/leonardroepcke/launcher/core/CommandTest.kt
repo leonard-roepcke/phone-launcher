@@ -51,4 +51,10 @@ class CommandTest {
     @Test fun hideParsed() = assertEquals(Command.Hide(listOf("f*")), parse("hide f*"))
 
     @Test fun unhideParsed() = assertEquals(Command.Unhide(listOf("files")), parse("unhide files"))
+
+    @Test fun oIsOpen() = assertEquals(Command.Open("google maps"), parse("o google maps"))
+
+    @Test fun oWithoutNameIsUsage() = assertEquals(Command.Usage("usage: open <name>"), parse("o"))
+
+    @Test fun oIsACommandName() = assertTrue("o" in commandNames)
 }
