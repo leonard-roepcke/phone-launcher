@@ -9,6 +9,7 @@ sealed interface Effect {
     data object RequestHome : Effect
     data object OpenNoticeAccess : Effect
     data class Control(val action: ControlAction) : Effect
+    data class Call(val query: String) : Effect
 }
 
 data class State(
@@ -38,6 +39,7 @@ sealed interface Event {
     data class ControlTapped(val action: ControlAction) : Event
     data class ControlDone(val message: String?) : Event
     data class PanelShown(val open: Boolean) : Event
+    data class CallDone(val line: Line) : Event
 }
 
 val helpLines: List<String> = listOf(
@@ -56,10 +58,12 @@ val helpLines: List<String> = listOf(
     "unhide <app>    show it (unhide *)",
     "pin <app>       add icon to the dock",
     "unpin <app>     remove dock icon",
+    "call <name>     call a contact or number",
     "notifs          list notifications",
     "ctl             control center",
     "bt|torch|dnd    toggle, or bt on / off",
     "wifi            open the wifi panel",
+    "hotspot         open hotspot settings",
     "bright|vol <n>  0-100, + or -",
     "tab             complete, list options",
     "home            set as home app",
@@ -85,6 +89,7 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.ControlTapped -> state.copy(effect = Effect.Control(event.action))
     is Event.ControlDone -> finishControl(state, event.message)
     is Event.PanelShown -> state.copy(panelOpen = event.open)
+    is Event.CallDone -> state.copy(effect = null).withHistory(state.history + event.line)
 }
 
 private fun finishControl(state: State, message: String?): State {
@@ -118,6 +123,7 @@ private fun submit(state: State, apps: List<App>): State {
         Command.Notifs -> notifs(cleared, echoed)
         Command.Ctl -> cleared.withHistory(echoed).copy(panelOpen = !state.panelOpen)
         is Command.Control -> cleared.withHistory(echoed).copy(effect = Effect.Control(command.action))
+        is Command.Call -> cleared.withHistory(echoed).copy(effect = Effect.Call(command.query))
         is Command.Open -> open(cleared, echoed, command.query, apps)
         else -> applyOutcome(cleared, echoed, execute(command, apps, state.config, state.cwd))
     }

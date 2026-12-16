@@ -1,6 +1,6 @@
 package io.github.leonardroepcke.launcher.core
 
-enum class Switch(val label: String) { Wifi("wifi"), Bluetooth("bluetooth"), Torch("torch"), Dnd("dnd") }
+enum class Switch(val label: String) { Wifi("wifi"), Bluetooth("bluetooth"), Torch("torch"), Dnd("dnd"), Hotspot("hotspot") }
 
 enum class Level(val label: String) { Brightness("bright"), Volume("vol") }
 
@@ -28,6 +28,7 @@ private val switchWords = mapOf(
     "bluetooth" to Switch.Bluetooth,
     "torch" to Switch.Torch,
     "dnd" to Switch.Dnd,
+    "hotspot" to Switch.Hotspot,
 )
 
 private val levelWords = mapOf("bright" to Level.Brightness, "vol" to Level.Volume)

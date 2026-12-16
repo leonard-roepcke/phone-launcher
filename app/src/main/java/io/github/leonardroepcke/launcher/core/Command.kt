@@ -18,11 +18,12 @@ sealed interface Command {
     data object Ctl : Command
     data class Control(val action: ControlAction) : Command
     data class Open(val query: String) : Command
+    data class Call(val query: String) : Command
     data class Usage(val text: String) : Command
 }
 
 val commandNames = (
-    listOf("cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "notifs", "open", "pin", "rmdir", "unhide", "unpin") +
+    listOf("call", "cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "notifs", "open", "pin", "rmdir", "unhide", "unpin") +
         controlWords
     ).distinct().sorted()
 
@@ -44,6 +45,7 @@ fun parse(input: String): Command {
         "unpin" -> needs(arguments, "usage: unpin <app>...") { Command.Unpin(it) }
         "notifs" -> Command.Notifs
         "ctl" -> Command.Ctl
+        "call" -> needs(arguments, "usage: call <name|number>") { Command.Call(it.joinToString(" ")) }
         "open" -> needs(arguments, "usage: open <name>") { Command.Open(it.joinToString(" ")) }
         "help" -> Command.Help
         "clear" -> Command.Clear
