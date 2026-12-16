@@ -9,6 +9,7 @@ class SessionTest {
     private val session = Session(
         history = listOf(Line("~ $ ls", LineKind.Prompt), Line("a\tb", LineKind.Output), Line("not found: x", LineKind.Error)),
         cwd = "tools",
+        recall = listOf("ls", "help | grep pin"),
     )
 
     @Test fun roundTrips() = assertEquals(session, decodeSession(encodeSession(session), config))
@@ -16,6 +17,14 @@ class SessionTest {
     @Test fun rootCwdRoundTrips() = assertNull(decodeSession(encodeSession(session.copy(cwd = null)), config).cwd)
 
     @Test fun deletedFolderFallsBackToRoot() = assertNull(decodeSession(encodeSession(session), Config()).cwd)
+
+    @Test fun oldSessionWithoutRecallLoads() =
+        assertEquals(Session(listOf(Line("x", LineKind.Output)), null), decodeSession("cwd\t\nOutput\tx", config))
+
+    @Test fun recallIsCappedOnLoad() {
+        val long = Session(emptyList(), null, List(maxRecall + 10) { "c$it" })
+        assertEquals(maxRecall, decodeSession(encodeSession(long), config).recall.size)
+    }
 
     @Test fun emptyTextIsEmptySession() = assertEquals(Session(emptyList(), null), decodeSession("", config))
 

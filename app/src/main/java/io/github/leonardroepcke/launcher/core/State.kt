@@ -22,6 +22,7 @@ data class State(
     val noticeAccess: Boolean = false,
     val controls: Controls = Controls(),
     val panelOpen: Boolean = false,
+    val recall: Recall = Recall(),
 )
 
 sealed interface Event {
@@ -48,6 +49,7 @@ val helpLines: List<String> = listOf(
     "ls -l           show package names",
     "ls <dir|pat>    ls games, ls s*, ls *",
     "open <name>     launch (prefix ok)",
+    "o <name>        same as open <name>",
     "open .<name>    launch a hidden app",
     "<name>          same as open <name>",
     "cd <dir>        enter folder, cd ..",
@@ -66,7 +68,11 @@ val helpLines: List<String> = listOf(
     "wifi            open the wifi panel",
     "hotspot         open hotspot settings",
     "bright|vol <n>  0-100, + or -",
+    "alias n=cmd     define, alias lists",
+    "unalias <n>     remove an alias",
+    "cmd | grep <p>  filter lines, -v drops",
     "tab             complete, list options",
+    "↑ ↓             previous commands",
     "home            set as home app",
     "clear           clear the screen",
 )
@@ -102,8 +108,12 @@ private fun finishControl(state: State, message: String?): State {
 private fun press(state: State, event: Event.Pressed): State = when (event.key) {
     Key.Enter -> submit(state, event.apps)
     Key.Tab -> completeInput(state, event.apps)
+    Key.Up -> recalled(state, recallUp(state.recall, state.input))
+    Key.Down -> recalled(state, recallDown(state.recall, state.input))
     else -> state.copy(input = applyKey(state.input, event.key))
 }
+
+private fun recalled(state: State, result: Recalled): State = state.copy(recall = result.recall, input = result.input)
 
 private fun completeInput(state: State, apps: List<App>): State {
     val completion = complete(state.input, apps, state.config, state.cwd)
@@ -113,9 +123,9 @@ private fun completeInput(state: State, apps: List<App>): State {
 }
 
 private fun submit(state: State, apps: List<App>): State {
-    val command = parse(state.input)
+    val command = parse(expandAlias(state.input, state.config.aliases))
     val echoed = state.history + Line("${prompt(state.cwd)} ${state.input.trim()}".trimEnd(), LineKind.Prompt)
-    val cleared = state.copy(input = "")
+    val cleared = state.copy(input = "", recall = remember(state.recall, state.input))
     return when (command) {
         Command.Empty -> cleared.withHistory(echoed)
         Command.Clear -> cleared.copy(history = emptyList())
@@ -126,6 +136,7 @@ private fun submit(state: State, apps: List<App>): State {
         is Command.Control -> cleared.withHistory(echoed).copy(effect = Effect.Control(command.action))
         is Command.Call -> cleared.withHistory(echoed).copy(effect = Effect.Call(command.query))
         is Command.Open -> open(cleared, echoed, command.query, apps)
+        is Command.Pipe -> cleared.withHistory(echoed + pipeLines(command, apps, state))
         else -> applyOutcome(cleared, echoed, execute(command, apps, state.config, state.cwd))
     }
 }

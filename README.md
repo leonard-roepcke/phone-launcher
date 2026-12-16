@@ -24,6 +24,7 @@ $ open sig       ([tab] → open signal)
 | `ls .` / `ls ~` | current folder / top level |
 | `open <name>` | launch an app in the current folder by name or prefix (`open sp` → spotify); other folders need a path: `open music/spotify`, `open ~/camera` |
 | `open .<name>` | launch a hidden app (hidden apps need the leading dot) |
+| `o <name>` | short for `open <name>` |
 | `<name>` | same as `open <name>` |
 | `cd <folder>`, `cd ..` | enter a folder / go back; the prompt shows where you are (`~/games $`) |
 | `mkdir <folder>` | create a folder (category) |
@@ -39,6 +40,9 @@ $ open sig       ([tab] → open signal)
 | `theme` | list color themes (`*` marks the current one); `theme <name>` switches instantly and is saved |
 | `call <name>` | call a contact by name or prefix (`call anna`, `call müller`); `call 0151 123` calls a number. First time: asks for contacts and phone access; without phone access it opens the dialer with the number filled in |
 | `notifs` | list notifications (first time: opens the settings to allow notification access) |
+| `alias`, `alias name=command words` | list aliases / define one (`alias m=open spotify`, `alias lg=ls * \| grep`); the first word of every input is expanded, saved across restarts |
+| `unalias <name>...` | remove aliases |
+| `cmd \| grep [-v] <pattern>` | filter the output lines of `ls`, `help`, `notifs` or `alias` (case-insensitive; `-v` drops matches; chainable): `ls \| grep sp`, `ls * \| grep -v google`, `help \| grep pin` |
 | `home` | make Term Launcher the default home app (opens the system popup) |
 | `help` | show the commands |
 | `clear` | clear the screen |
@@ -55,7 +59,7 @@ Themes: `green` (default), `amber`, `tokyo-night`, `gruvbox`, `catppuccin-mocha`
 
 `tab` works like in a shell: one match completes it, several matches complete up to where they differ, and pressing tab again lists the options. Folders and hidden apps are saved across restarts.
 
-The launcher has its own minimal German (QWERTZ) terminal keyboard with a symbol row `- . * / ~` and no number row: long-press the top row for digits (`q`→1 … `p`→0), `a`→ä, `s`→ß; on `u` and `o` long-press gives the digit, slide right for ü/ö. Long-press backspace deletes the last word. The system keyboard never pops up. Hardware keyboards work too.
+The launcher has its own minimal German (QWERTZ) terminal keyboard with a symbol row `- . * / ~` and no number row: long-press the top row for digits (`q`→1 … `p`→0), `a`→ä, `s`→ß, `/`→`|`, `-`→`=`; on `u` and `o` long-press gives the digit, slide right for ü/ö. Long-press backspace deletes the last word. `↑` / `↓` (bottom row, or the arrow keys on a hardware keyboard) walk through previously submitted commands like in bash; `↓` past the newest returns to the line you were typing. The last 100 commands are kept across restarts. The system keyboard never pops up. Hardware keyboards work too.
 
 ## Install
 

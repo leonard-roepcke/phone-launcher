@@ -21,10 +21,13 @@ sealed interface Command {
     data class Open(val query: String) : Command
     data class Call(val query: String) : Command
     data class Usage(val text: String) : Command
+    data class Alias(val name: String?, val value: String?) : Command
+    data class Unalias(val names: List<String>) : Command
+    data class Pipe(val source: Command, val filters: List<Filter>) : Command
 }
 
 val commandNames = (
-    listOf("call", "cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "notifs", "open", "pin", "rmdir", "theme", "unhide", "unpin") +
+    listOf("alias", "call", "cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "notifs", "o", "open", "pin", "rmdir", "theme", "unalias", "unhide", "unpin") +
         controlWords
     ).distinct().sorted()
 
@@ -33,6 +36,8 @@ fun parse(input: String): Command {
     if (words.isEmpty()) return Command.Empty
     val arguments = words.drop(1)
     val word = words.first().lowercase()
+    if (word == "alias" && '=' in input) return parseAlias(arguments)
+    if ('|' in input) return parsePipe(input)
     parseControl(word, arguments)?.let { return it }
     return when (word) {
         "ls" -> parseLs(arguments)
@@ -48,7 +53,9 @@ fun parse(input: String): Command {
         "ctl" -> Command.Ctl
         "theme" -> if (arguments.size <= 1) Command.Theme(arguments.firstOrNull()) else Command.Usage("usage: theme [name]")
         "call" -> needs(arguments, "usage: call <name|number>") { Command.Call(it.joinToString(" ")) }
-        "open" -> needs(arguments, "usage: open <name>") { Command.Open(it.joinToString(" ")) }
+        "alias" -> parseAlias(arguments)
+        "unalias" -> needs(arguments, "usage: unalias <name>...") { Command.Unalias(it) }
+        "open", "o" -> needs(arguments, "usage: open <name>") { Command.Open(it.joinToString(" ")) }
         "help" -> Command.Help
         "clear" -> Command.Clear
         "home" -> if (arguments.isEmpty()) Command.Home else Command.Open(words.joinToString(" "))

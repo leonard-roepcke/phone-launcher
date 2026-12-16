@@ -77,7 +77,7 @@ class KeyboardTest {
 
     @Test fun keyboardHasOneOfEachSpecialKey() {
         val keys = keyboardRows.flatten()
-        listOf(Key.Space, Key.Backspace, Key.Enter, Key.Tab).forEach { special ->
+        listOf(Key.Space, Key.Backspace, Key.Enter, Key.Tab, Key.Up, Key.Down).forEach { special ->
             assertEquals(1, keys.count { it == special })
         }
     }
@@ -90,5 +90,17 @@ class KeyboardTest {
     @Test fun keyIdsAreUnique() {
         val ids = keyboardRows.flatten().map(::keyId)
         assertEquals(ids.size, ids.toSet().size)
+    }
+
+    @Test fun arrowsAreInBottomRow() = assertTrue(keyboardRows.last().containsAll(listOf(Key.Up, Key.Down)))
+
+    @Test fun arrowsDoNotTypeAnything() {
+        assertEquals("ls", applyKey("ls", Key.Up))
+        assertEquals("ls", applyKey("ls", Key.Down))
+    }
+
+    @Test fun pipeAndEqualsAreLongPress() {
+        assertEquals(listOf(Key.Character('|')), longPressOptions(Key.Character('/')))
+        assertEquals(listOf(Key.Character('=')), longPressOptions(Key.Character('-')))
     }
 }

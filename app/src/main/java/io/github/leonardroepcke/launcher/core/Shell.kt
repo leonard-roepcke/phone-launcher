@@ -21,6 +21,8 @@ fun execute(command: Command, apps: List<App>, config: Config, cwd: String?): Ou
         is Command.Pin -> setPinned(command.patterns, apps, config, cwd, pin = true)
         is Command.Unpin -> setPinned(command.patterns, apps, config, cwd, pin = false)
         is Command.Theme -> switchTheme(command.name, config, cwd)
+        is Command.Alias -> runAlias(command, config, cwd)
+        is Command.Unalias -> runUnalias(command.names, config, cwd)
         is Command.Usage -> unchanged.copy(lines = listOf(error(command.text)))
         else -> unchanged
     }

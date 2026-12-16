@@ -28,4 +28,6 @@ class CompletionTest {
 
     @Test fun cdCompletesFolders() =
         assertEquals(Completion("cd music/", emptyList()), tab("cd m", visibleConfig.copy(folders = setOf("music"))))
+
+    @Test fun oCompletesApps() = assertEquals(Completion("o google-maps", emptyList()), tab("o go"))
 }
