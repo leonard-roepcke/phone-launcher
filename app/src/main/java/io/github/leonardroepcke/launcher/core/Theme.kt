@@ -15,9 +15,17 @@ data class Palette(
 
 data class Theme(val name: String, val palette: Palette)
 
-const val defaultThemeName = "green"
+const val defaultThemeName = "moss-night"
 
 val themes: List<Theme> = listOf(
+    Theme(
+        "moss-night",
+        Palette(
+            background = 0xFF1A1B26, foreground = 0xFFC0CAF5, prompt = 0xFFA3B57E, error = 0xFFF7768E,
+            dim = 0xFF8B93BD, accent = 0xFFA3B57E, keyBackground = 0xFF24283B, keyText = 0xFFC0CAF5,
+            keyBorder = 0xFF343A5A, iconTint = 0xFFC0CAF5,
+        ),
+    ),
     Theme(
         "green",
         Palette(

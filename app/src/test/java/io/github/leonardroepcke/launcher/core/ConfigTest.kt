@@ -12,6 +12,7 @@ class ConfigTest {
         placement = mapOf(signal.key to "chat", spotify.key to "music"),
         pinned = listOf(spotify.key, maps.key),
         aliases = mapOf("ll" to "ls -l", "lg" to "ls * | grep"),
+        launches = mapOf(signal.key to 3),
     )
 
     @Test fun roundTrips() = assertEquals(config, decodeConfig(encodeConfig(config)))

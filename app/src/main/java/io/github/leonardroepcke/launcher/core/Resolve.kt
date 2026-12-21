@@ -5,6 +5,7 @@ data class App(
     val packageName: String,
     val activityName: String,
     val name: String = commandName(label),
+    val category: String = otherCategory,
 ) {
     val key: String = "$packageName/$activityName"
 }

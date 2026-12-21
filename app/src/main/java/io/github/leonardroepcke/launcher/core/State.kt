@@ -23,6 +23,7 @@ data class State(
     val controls: Controls = Controls(),
     val panelOpen: Boolean = false,
     val recall: Recall = Recall(),
+    val menu: Menu = Menu.Closed,
 )
 
 sealed interface Event {
@@ -31,11 +32,14 @@ sealed interface Event {
     data class Submitted(val apps: List<App>) : Event
     data class Completed(val apps: List<App>) : Event
     data class LaunchFinished(val app: App, val succeeded: Boolean) : Event
-    data object HomeRequested : Event
     data class HomeChecked(val isDefault: Boolean) : Event
     data class NoticesChanged(val notices: List<Notice>, val access: Boolean) : Event
-    data class PinTapped(val app: App) : Event
-    data object NoticeAccessRequested : Event
+    data class AppTapped(val app: App) : Event
+    data class CommandTapped(val command: String, val apps: List<App>) : Event
+    data class CategoryTapped(val name: String) : Event
+    data object MoreTapped : Event
+    data object BackPressed : Event
+    data object HomePressed : Event
     data class ControlsChanged(val controls: Controls) : Event
     data class ControlTapped(val action: ControlAction) : Event
     data class ControlDone(val message: String?) : Event
@@ -71,8 +75,8 @@ val helpLines: List<String> = listOf(
     "alias n=cmd     define, alias lists",
     "unalias <n>     remove an alias",
     "cmd | grep <p>  filter lines, -v drops",
-    "tab             complete, list options",
-    "↑ ↓             previous commands",
+    "tab             complete (hardware keyboard)",
+    "↑ ↓             recall (hardware keyboard)",
     "home            set as home app",
     "clear           clear the screen",
 )
@@ -87,17 +91,29 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.Completed -> completeInput(state, event.apps)
     is Event.Submitted -> submit(state, event.apps)
     is Event.LaunchFinished -> finishLaunch(state, event)
-    Event.HomeRequested -> state.copy(effect = null)
     is Event.HomeChecked -> state.withHistory(state.history + homeLine(event.isDefault))
     is Event.NoticesChanged -> state.copy(notices = event.notices, noticeAccess = event.access)
-    is Event.PinTapped -> launch(state, state.history, event.app)
-    Event.NoticeAccessRequested -> state.copy(effect = null)
+    is Event.AppTapped -> launch(state, state.history, event.app)
+    is Event.CommandTapped -> tapCommand(state, event)
+    is Event.CategoryTapped -> state.copy(menu = Menu.Apps(event.name))
+    Event.MoreTapped -> state.copy(menu = menuExpanded(state.menu))
+    Event.BackPressed -> goBack(state)
+    Event.HomePressed -> state.copy(menu = Menu.Closed, panelOpen = false)
     is Event.ControlsChanged -> state.copy(controls = event.controls)
     is Event.ControlTapped -> state.copy(effect = Effect.Control(event.action))
     is Event.ControlDone -> finishControl(state, event.message)
     is Event.PanelShown -> state.copy(panelOpen = event.open)
     is Event.CallDone -> state.copy(effect = null).withHistory(state.history + event.line)
 }
+
+private fun tapCommand(state: State, event: Event.CommandTapped): State {
+    if (event.command == openCommand) return state.copy(menu = menuToggled(state.menu), panelOpen = false)
+    val submitted = submit(state.copy(input = event.command, menu = Menu.Closed), event.apps)
+    return submitted.copy(input = state.input, recall = state.recall)
+}
+
+private fun goBack(state: State): State =
+    if (state.menu == Menu.Closed) state.copy(panelOpen = false) else state.copy(menu = menuBack(state.menu))
 
 private fun finishControl(state: State, message: String?): State {
     val cleared = state.copy(effect = null)
@@ -151,7 +167,7 @@ private fun open(state: State, echoed: List<Line>, query: String, apps: List<App
     }
 
 private fun launch(state: State, history: List<Line>, app: App): State =
-    state.withHistory(history + output("starting ${app.name}")).copy(effect = Effect.Launch(app))
+    state.withHistory(history + output("starting ${app.name}")).copy(effect = Effect.Launch(app), menu = Menu.Closed)
 
 private fun notifs(state: State, echoed: List<Line>): State {
     if (!state.noticeAccess) {
@@ -176,7 +192,7 @@ private fun notFoundMessage(query: String, apps: List<App>, state: State): Strin
 
 private fun finishLaunch(state: State, event: Event.LaunchFinished): State {
     val cleared = state.copy(effect = null)
-    if (event.succeeded) return cleared
+    if (event.succeeded) return cleared.copy(config = countLaunch(state.config, event.app))
     return cleared.withHistory(state.history + error("failed to start ${event.app.name}"))
 }
 

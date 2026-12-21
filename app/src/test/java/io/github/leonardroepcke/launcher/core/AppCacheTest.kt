@@ -15,6 +15,14 @@ class AppCacheTest {
         assertEquals(listOf(App("Odd Name App", "x.odd", "Main")), decoded)
     }
 
+    @Test fun categorySurvivesTheCache() {
+        val game = App("Chess", "x.chess", "Main", category = "games")
+        assertEquals(listOf(game), decodeApps(encodeApps(listOf(game))))
+    }
+
+    @Test fun cacheFromOlderVersionLoads() =
+        assertEquals(listOf(App("Chess", "x.chess", "Main")), decodeApps("Chess\tx.chess\tMain"))
+
     @Test fun brokenRowsAreSkipped() = assertEquals(emptyList<App>(), decodeApps("only-label\n\nlabel\t\tMain"))
 
     @Test fun emptyTextIsEmptyList() = assertEquals(emptyList<App>(), decodeApps(""))

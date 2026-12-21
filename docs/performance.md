@@ -20,8 +20,21 @@ Goal: every keypress visible in the next frame, Enter launches at once, Home sho
 | 12 | No app baseline profile: launcher code and Compose ran interpreted/JIT after install | cold start, first keypresses after every update | `src/main/baseline-prof.txt` (app, Compose, coroutines, Kotlin) + explicit `profileinstaller`; release also gets `isShrinkResources` | AOT-compiled hot paths; typically 20-40 % faster cold start and less first-frame jank |
 | 13 | Activity recreated on some config changes (locale, font scale, SIM/mcc) | rare, but a full cold start of the UI | extra `configChanges` | no recreation |
 
+## v0.10
+
+The own keyboard, the top bar and the shade blocker are gone, which makes rows 2, 3, 4, 7 and 10 obsolete. Also fixed:
+
+| Source | Fix |
+|---|---|
+| 1 Hz poll of battery, media sessions and shade state whenever Home was visible | removed; only the open control center refreshes, once per second |
+| Cursor blink woke the app twice a second | no blink while idle, so an idle home screen does no work |
+| `applyControl` read all switches and levels on the main thread for every tap | reads only the one it changes, on a background thread |
+| `call` loaded all contacts on the main thread | background thread |
+| App list and labels reloaded on every resume | only at process start, on package broadcasts and on configuration changes |
+| Icons appeared only after the whole set was loaded | published in batches of five; the dock comes first |
+
 Not changed, on purpose:
-- The starting window stays enabled: the theme's black `windowBackground` makes it look like the terminal itself, which is the fastest-looking cold start.
+- The starting window stays enabled: the theme's dark `windowBackground` makes it look like the terminal itself, which is the fastest-looking cold start.
 - `reduce` per keystroke is O(1) (`applyKey` + `copy`); Tab/Enter do O(apps) resolution, under 1 ms for a few hundred apps, so no extra index was added.
 - `launchMode=singleTask`, `resumeWhilePausing`, `clearTaskOnLaunch` were already right for an instant Home.
 
@@ -35,7 +48,7 @@ adb shell input keyevent KEYCODE_HOME                     # warm: launch an app 
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME   # Home: TotalTime
 adb shell cmd package compile -m speed-profile -f $pkg     # apply the baseline profile now instead of at idle
 adb shell dumpsys gfxinfo $pkg reset
-# type for 10 s on the terminal keyboard, scroll history
+# open categories and apps for 10 s, scroll history
 adb shell dumpsys gfxinfo $pkg | grep -E "Janky|percentile"
 ```
 

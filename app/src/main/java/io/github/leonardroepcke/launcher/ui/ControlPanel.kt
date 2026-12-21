@@ -1,6 +1,5 @@
 package io.github.leonardroepcke.launcher.ui
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +22,7 @@ import io.github.leonardroepcke.launcher.core.switchLine
 @Composable
 fun ControlPanel(controls: Controls, onControl: (ControlAction) -> Unit, onClose: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().border(1.dp, keyBorder).padding(8.dp).testTag("control-panel"),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).panel().padding(8.dp).testTag("control-panel"),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText("~ $ ctl", style = baseStyle.copy(color = promptColor), modifier = Modifier.weight(1f))
@@ -46,14 +45,14 @@ private fun SwitchCell(switch: Switch, value: Boolean?, onControl: (ControlActio
         style = baseStyle.copy(color = color),
         modifier = modifier
             .clickable { onControl(ControlAction.Flip(switch, null)) }
-            .padding(vertical = 10.dp)
+            .padding(vertical = 12.dp)
             .testTag("ctl-${switch.label}"),
     )
 }
 
 @Composable
 private fun LevelRow(level: Level, percent: Int?, onControl: (ControlAction) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BasicText(
             "${level.label.padEnd(6)} ${meter(percent)}",
             style = baseStyle,
@@ -69,6 +68,6 @@ private fun PanelButton(label: String, tag: String, onTap: () -> Unit) {
     BasicText(
         label,
         style = baseStyle.copy(color = accentColor),
-        modifier = Modifier.clickable(onClick = onTap).padding(horizontal = 8.dp, vertical = 6.dp).testTag(tag),
+        modifier = Modifier.clickable(onClick = onTap).padding(horizontal = 12.dp, vertical = 12.dp).testTag(tag),
     )
 }

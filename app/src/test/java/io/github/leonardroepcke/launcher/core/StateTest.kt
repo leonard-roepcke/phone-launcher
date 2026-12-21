@@ -56,9 +56,6 @@ class StateTest {
 
     @Test fun homeCommandRequestsHomeRole() = assertEquals(Effect.RequestHome, submitted("home").effect)
 
-    @Test fun homeRequestedClearsEffect() =
-        assertNull(reduce(submitted("home"), Event.HomeRequested).effect)
-
     @Test fun notDefaultPrintsHint() = assertEquals(
         Line(notDefaultMessage, LineKind.Error),
         reduce(State(), Event.HomeChecked(isDefault = false)).history.last(),

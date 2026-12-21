@@ -12,7 +12,7 @@ class ThemeTest {
 
     private fun session(vararg inputs: String): State = inputs.fold(State()) { state, input -> typed(input, state) }
 
-    @Test fun defaultIsGreen() = assertEquals(0xFF4AF626, themeOf(Config()).palette.prompt)
+    @Test fun defaultIsMossNight() = assertEquals(0xFFA3B57E, themeOf(Config()).palette.prompt)
 
     @Test fun shipsAtLeastSixThemes() = assertTrue(themes.size >= 6)
 
@@ -46,6 +46,10 @@ class ThemeTest {
 
     @Test fun oldConfigLoadsDefaultTheme() = assertEquals(defaultThemeName, decodeConfig("folder\ta").theme)
 
+    @Test fun themeSavedBeforeMossNightIsReplaced() = assertEquals("moss-night", decodeConfig("theme\tgreen").theme)
+
+    @Test fun choosingGreenIsKept() = assertEquals("green", decodeConfig(encodeConfig(Config(theme = "green"))).theme)
+
     @Test fun completesThemeNames() =
         assertEquals(Completion("theme tokyo-night", emptyList()), complete("theme to", testApps, Config()))
 
@@ -53,7 +57,7 @@ class ThemeTest {
 
     @Test fun solarizedIsLight() = assertTrue(isLight(themeNamed("solarized-light")!!.palette))
 
-    @Test fun greenIsDark() = assertFalse(isLight(themeOf(Config()).palette))
+    @Test fun mossNightIsDark() = assertFalse(isLight(themeOf(Config()).palette))
 
     @Test fun greenTintMatchesOriginalMatrix() {
         val original = floatArrayOf(

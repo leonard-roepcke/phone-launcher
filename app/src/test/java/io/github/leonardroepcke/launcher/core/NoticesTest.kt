@@ -1,7 +1,6 @@
 package io.github.leonardroepcke.launcher.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class NoticesTest {
@@ -13,20 +12,6 @@ class NoticesTest {
 
     private fun typed(input: String, state: State): State =
         reduce(reduce(state, Event.Typed(input)), Event.Submitted(testApps))
-
-    @Test fun summaryShowsCountAndLatest() = assertEquals("[2] signal: anna - hi", noticeSummary(listOf(hello, mail), true))
-
-    @Test fun summarySkipsBlankParts() = assertEquals("[1] mail: invoice", noticeSummary(listOf(mail), true))
-
-    @Test fun noSummaryWithoutNotices() = assertNull(noticeSummary(emptyList(), true))
-
-    @Test fun summaryHintsWithoutAccess() = assertEquals(noticeAccessHint, noticeSummary(listOf(hello), false))
-
-    @Test fun nowPlayingShowsArtistAndTitle() = assertEquals("♪ band - song", nowPlayingLine(NowPlaying("song", "band", true)))
-
-    @Test fun nowPlayingWithoutArtist() = assertEquals("♪ song", nowPlayingLine(NowPlaying("song", "", false)))
-
-    @Test fun nowPlayingWithoutMetadata() = assertEquals("♪ unknown", nowPlayingLine(NowPlaying("", "", true)))
 
     @Test fun notifsListsAll() {
         val state = typed("notifs", withNotices(visibleState, hello, mail))
@@ -44,7 +29,7 @@ class NoticesTest {
     }
 
     @Test fun tappingPinLaunchesAndLogs() {
-        val state = reduce(visibleState, Event.PinTapped(signal))
+        val state = reduce(visibleState, Event.AppTapped(signal))
         assertEquals(Effect.Launch(signal), state.effect)
         assertEquals("starting signal", state.history.last().text)
     }

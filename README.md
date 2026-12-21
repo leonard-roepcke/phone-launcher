@@ -1,16 +1,22 @@
 # Term Launcher
 
-A minimal Android home screen that looks like a terminal. Type a command, launch an app.
+A minimal Android home screen that looks like a terminal. Tap `open`, a category and an app, or type a command.
 
 <img src="docs/screenshot.png" width="300" alt="Term Launcher showing ls output">
 
-```
- 14:32  Tue 08.12.2026  bat 78%
-────────────────────────────────
-$ ls
-camera  firefox  signal  spotify ...
-$ open sig       ([tab] → open signal)
-```
+## Launching with three taps
+
+The bar at the bottom holds the common commands: `open`, `ctl`, `torch`, `wifi`, `clear`.
+
+1. Tap `open`: the categories appear (`games`, `work`, `social`, `media`, `web`, `travel`, `news`, `tools`, `other`, plus your own folders).
+2. Tap a category: its five most launched apps appear, `+ n more` shows the rest.
+3. Tap an app.
+
+Android's own app category decides where an app goes; if there is none, the package name is used as a guess. `mkdir` and `mv` override it: `mkdir games`, `mv chess games`. Hidden apps are listed after visible ones.
+
+The dock above the prompt launches with a single tap. It shows your pinned apps, or the five most launched ones if nothing is pinned. Back goes up one level, Home closes everything.
+
+Tap the prompt to type a command with the system keyboard.
 
 ## Commands
 
@@ -32,7 +38,7 @@ $ open sig       ([tab] → open signal)
 | `rmdir <folder>` | delete a folder; its apps move back to `~` |
 | `hide <app>...` | hide apps from `ls` (globs ok); `unhide` shows them again |
 | `pin <app>...` | add a small icon to the dock above the prompt (max 8, tap to launch); `unpin` removes it |
-| `ctl` | terminal-style control center (also: swipe down on the top bar) |
+| `ctl` | terminal-style control center |
 | `bt`, `torch`, `dnd` `[on\|off]` | toggle bluetooth, flashlight, do-not-disturb |
 | `wifi` | open the system wifi panel (Android 10+ doesn't let apps switch wifi) |
 | `hotspot` | open the hotspot/tethering settings (apps can't switch the hotspot); `ctl` shows whether it is on |
@@ -51,15 +57,13 @@ $ open sig       ([tab] → open signal)
 
 Names are app labels in lowercase with spaces replaced by `-` (`Google Maps` → `google-maps`). Apps with the same label get numbered: `clock`, `clock-2` (`ls -l` shows which package is which). If a prefix matches several apps, the alphabetically first wins. `open` only looks in the current folder (it tells you where an app is if it lives elsewhere); `mv`, `hide`, `unhide` and `ls` patterns work across all folders. Paths work everywhere: `open tools/settings`, `mv tools/settings ~`, `./name`.
 
-The terminal remembers its history and current folder when you open an app and come back, even if Android killed the launcher in between. The phone's status bar is hidden on the home screen (the terminal has its own); Android's pull-down shade (notifications, quick settings) is closed again immediately while the terminal is open; use the terminal's own top bar and `ctl` instead.
+The terminal remembers its history and current folder when you open an app and come back, even if Android killed the launcher in between. Android's status bar, notification shade and quick settings work as usual.
 
-The terminal's own top bar shows the time, date and battery, then what is playing (`♪ artist - title` with `[|<] [||] [>|]` controls) and the latest notification (`[3] signal: anna - hi`, tap to open it). Music and notifications need notification access, which `notifs` asks for.
+Themes: `moss-night` (default, the night colors of [website-style-library](https://github.com/leonard-roepcke/website-style-library)), `green`, `amber`, `tokyo-night`, `gruvbox`, `catppuccin-mocha`, `nord`, `solarized-light`. A theme colors the terminal, buttons, dock icons and the system bars.
 
-Themes: `green` (default), `amber`, `tokyo-night`, `gruvbox`, `catppuccin-mocha`, `nord`, `solarized-light`. A theme colors the terminal, keyboard, dock icons and the system navigation bar; `theme <tab>` completes the names.
+Folders and hidden apps are saved across restarts.
 
-`tab` works like in a shell: one match completes it, several matches complete up to where they differ, and pressing tab again lists the options. Folders and hidden apps are saved across restarts.
-
-The launcher has its own minimal German (QWERTZ) terminal keyboard with a symbol row `- . * / ~` and no number row: long-press the top row for digits (`q`→1 … `p`→0), `a`→ä, `s`→ß, `/`→`|`, `-`→`=`; on `u` and `o` long-press gives the digit, slide right for ü/ö. Long-press backspace deletes the last word. `↑` / `↓` (bottom row, or the arrow keys on a hardware keyboard) walk through previously submitted commands like in bash; `↓` past the newest returns to the line you were typing. The last 100 commands are kept across restarts. The system keyboard never pops up. Hardware keyboards work too.
+On a hardware keyboard you can type right away: `tab` completes like in a shell (pressing it again lists the options), `↑` / `↓` walk through the last 100 commands, ctrl+backspace deletes a word.
 
 ## Install
 
@@ -89,8 +93,8 @@ Releases: pushing a tag `vX.Y.Z` makes GitHub Actions build a signed APK and att
 
 ## Layout
 
-- `core/` pure Kotlin, no Android imports: command parsing, app resolution, state reducer, status line. Unit-tested on the JVM.
-- `android/` the edges: querying installed apps, launching intents, reading the battery.
+- `core/` pure Kotlin, no Android imports: command parsing, app resolution, state reducer, menu and categories. Unit-tested on the JVM.
+- `android/` the edges: querying installed apps, launching intents, system switches.
 - `ui/` and `MainActivity.kt` Jetpack Compose UI and the HOME activity.
 
 ## License

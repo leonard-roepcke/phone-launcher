@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+private const val iconBatchSize = 5
+
 object AppCatalog {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -54,10 +56,9 @@ object AppCatalog {
     fun loadIcons(context: Context, wanted: List<App>, sizePx: Int) {
         val appContext = context.applicationContext
         scope.launch {
-            val missing = wanted.filter { it.key !in currentIcons.value }
-            if (missing.isEmpty()) return@launch
-            val loaded = missing.associate { it.key to loadIcon(appContext, it, sizePx) }
-            currentIcons.value = currentIcons.value + loaded
+            wanted.filter { it.key !in currentIcons.value }.chunked(iconBatchSize).forEach { batch ->
+                currentIcons.value += batch.associate { it.key to loadIcon(appContext, it, sizePx) }
+            }
         }
     }
 

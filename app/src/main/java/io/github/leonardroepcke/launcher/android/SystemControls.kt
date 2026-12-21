@@ -51,26 +51,33 @@ object Torch {
 }
 
 fun readControls(context: Context): Controls = Controls(
-    switches = mapOf(
-        Switch.Wifi to runCatching { context.getSystemService(WifiManager::class.java)?.isWifiEnabled }.getOrNull(),
-        Switch.Bluetooth to runCatching { BluetoothAdapter.getDefaultAdapter()?.isEnabled }.getOrNull(),
-        Switch.Torch to if (torchCamera(context) == null) null else Torch.on,
-        Switch.Dnd to dndOn(context),
-        Switch.Hotspot to hotspotOn(context),
-    ),
-    levels = mapOf(Level.Brightness to brightness(context), Level.Volume to volume(context)),
+    switches = Switch.entries.associateWith { readSwitch(context, it) },
+    levels = Level.entries.associateWith { readLevel(context, it) },
 )
+
+private fun readSwitch(context: Context, switch: Switch): Boolean? = when (switch) {
+    Switch.Wifi -> runCatching { context.getSystemService(WifiManager::class.java)?.isWifiEnabled }.getOrNull()
+    Switch.Bluetooth -> runCatching { BluetoothAdapter.getDefaultAdapter()?.isEnabled }.getOrNull()
+    Switch.Torch -> if (torchCamera(context) == null) null else Torch.on
+    Switch.Dnd -> dndOn(context)
+    Switch.Hotspot -> hotspotOn(context)
+}
+
+private fun readLevel(context: Context, level: Level): Int? = when (level) {
+    Level.Brightness -> brightness(context)
+    Level.Volume -> volume(context)
+}
 
 fun applyControl(context: Context, action: ControlAction): String = when (action) {
     is ControlAction.Flip -> flip(context, action)
     is LevelAction -> {
-        val percent = targetPercent(action, readControls(context).levels[action.level])
+        val percent = targetPercent(action, readLevel(context, action.level))
         if (percent == null) "${action.level.label}: n/a" else setLevel(context, action.level, percent)
     }
 }
 
 private fun flip(context: Context, action: ControlAction.Flip): String {
-    val current = readControls(context).switches[action.switch]
+    val current = readSwitch(context, action.switch)
     val on = targetSwitch(action, current)
     return when (action.switch) {
         Switch.Wifi -> openPanel(context, Intent(Settings.Panel.ACTION_WIFI), "wifi: opened panel")
