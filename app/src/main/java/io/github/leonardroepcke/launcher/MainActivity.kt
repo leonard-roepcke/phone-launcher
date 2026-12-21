@@ -27,6 +27,7 @@ import io.github.leonardroepcke.launcher.android.applyControl
 import io.github.leonardroepcke.launcher.android.applySystemBars
 import io.github.leonardroepcke.launcher.android.callPermissions
 import io.github.leonardroepcke.launcher.android.hasNoticeAccess
+import io.github.leonardroepcke.launcher.android.askFallow
 import io.github.leonardroepcke.launcher.android.homeRoleIntent
 import io.github.leonardroepcke.launcher.android.isDefaultHome
 import io.github.leonardroepcke.launcher.android.keyOf
@@ -73,6 +74,7 @@ private const val dockIconDp = 40
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private val controlDispatcher = Dispatchers.IO.limitedParallelism(1)
+private val fallowDispatcher = Dispatchers.IO.limitedParallelism(1)
 
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
@@ -204,6 +206,7 @@ class MainActivity : ComponentActivity() {
             is Effect.Control -> control(effect.action)
             is Effect.Call -> call(effect.query)
             Effect.OpenNoticeAccess -> startActivity(noticeAccessIntent())
+            is Effect.AskFallow -> forwardToFallow(effect)
             Effect.RequestHome -> requestHome()
         }
     }
@@ -220,6 +223,13 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val line = withContext(Dispatchers.IO) { placeCall(applicationContext, query) }
             dispatch(Event.CallDone(line ?: requestCallAccess()))
+        }
+    }
+
+    private fun forwardToFallow(effect: Effect.AskFallow) {
+        lifecycleScope.launch {
+            val reply = withContext(fallowDispatcher) { askFallow(applicationContext, effect.line) }
+            dispatch(Event.FallowAnswered(reply, effect.filters))
         }
     }
 

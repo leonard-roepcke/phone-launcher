@@ -23,12 +23,13 @@ sealed interface Command {
     data class Usage(val text: String) : Command
     data class Alias(val name: String?, val value: String?) : Command
     data class Unalias(val names: List<String>) : Command
+    data class Fallow(val line: String) : Command
     data class Pipe(val source: Command, val filters: List<Filter>) : Command
 }
 
 val commandNames = (
     listOf("alias", "call", "cd", "clear", "help", "hide", "home", "ls", "mkdir", "mv", "notifs", "o", "open", "pin", "rmdir", "theme", "unalias", "unhide", "unpin") +
-        controlWords
+        controlWords + fallowWords
     ).distinct().sorted()
 
 fun parse(input: String): Command {
@@ -39,6 +40,7 @@ fun parse(input: String): Command {
     if (word == "alias" && '=' in input) return parseAlias(arguments)
     if ('|' in input) return parsePipe(input)
     parseControl(word, arguments)?.let { return it }
+    parseFallow(word, arguments)?.let { return it }
     return when (word) {
         "ls" -> parseLs(arguments)
         "cd" -> if (arguments.size <= 1) Command.Cd(arguments.firstOrNull()) else Command.Usage("usage: cd <folder>")

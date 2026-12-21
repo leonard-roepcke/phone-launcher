@@ -30,6 +30,7 @@ private fun completionCandidates(words: List<String>, apps: List<App>, config: C
         "bt", "bluetooth", "torch", "dnd" -> listOf("on", "off")
         "bright", "vol" -> emptyList()
         "theme" -> themeNames
+        in fallowWords -> fallowCandidates(words, apps)
         "ls", "mv" -> folders + if (dotted) hidden else visible
         else -> openable()
     }

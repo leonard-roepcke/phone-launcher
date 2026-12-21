@@ -10,6 +10,7 @@ sealed interface Effect {
     data object OpenNoticeAccess : Effect
     data class Control(val action: ControlAction) : Effect
     data class Call(val query: String) : Effect
+    data class AskFallow(val line: String, val filters: List<Filter> = emptyList()) : Effect
 }
 
 data class State(
@@ -45,6 +46,7 @@ sealed interface Event {
     data class ControlDone(val message: String?) : Event
     data class PanelShown(val open: Boolean) : Event
     data class CallDone(val line: Line) : Event
+    data class FallowAnswered(val reply: FallowReply, val filters: List<Filter>) : Event
 }
 
 val helpLines: List<String> = listOf(
@@ -72,6 +74,11 @@ val helpLines: List<String> = listOf(
     "wifi            open the wifi panel",
     "hotspot         open hotspot settings",
     "bright|vol <n>  0-100, + or -",
+    "usage [app]     screen time, usage week",
+    "limit [app] [n] daily minutes, or off",
+    "block <app> <t> block now, 30m or 2h",
+    "focus [25m]     focus, stop, status",
+    "streak          your fallow streak",
     "alias n=cmd     define, alias lists",
     "unalias <n>     remove an alias",
     "cmd | grep <p>  filter lines, -v drops",
@@ -104,6 +111,7 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.ControlDone -> finishControl(state, event.message)
     is Event.PanelShown -> state.copy(panelOpen = event.open)
     is Event.CallDone -> state.copy(effect = null).withHistory(state.history + event.line)
+    is Event.FallowAnswered -> state.withHistory(state.history + event.filters.fold(fallowLines(event.reply), ::applyFilter))
 }
 
 private fun tapCommand(state: State, event: Event.CommandTapped): State {
@@ -152,9 +160,16 @@ private fun submit(state: State, apps: List<App>): State {
         is Command.Control -> cleared.withHistory(echoed).copy(effect = Effect.Control(command.action))
         is Command.Call -> cleared.withHistory(echoed).copy(effect = Effect.Call(command.query))
         is Command.Open -> open(cleared, echoed, command.query, apps)
-        is Command.Pipe -> cleared.withHistory(echoed + pipeLines(command, apps, state))
+        is Command.Fallow -> cleared.withHistory(echoed).copy(effect = Effect.AskFallow(command.line))
+        is Command.Pipe -> pipe(cleared, echoed, command, apps)
         else -> applyOutcome(cleared, echoed, execute(command, apps, state.config, state.cwd))
     }
+}
+
+private fun pipe(state: State, echoed: List<Line>, command: Command.Pipe, apps: List<App>): State {
+    val source = command.source
+    if (source !is Command.Fallow) return state.withHistory(echoed + pipeLines(command, apps, state))
+    return state.withHistory(echoed).copy(effect = Effect.AskFallow(source.line, command.filters))
 }
 
 private fun applyOutcome(state: State, echoed: List<Line>, outcome: Outcome): State =

@@ -46,9 +46,14 @@ Tap the prompt to type a command with the system keyboard.
 | `theme` | list color themes (`*` marks the current one); `theme <name>` switches instantly and is saved |
 | `call <name>` | call a contact by name or prefix (`call anna`, `call müller`); `call 0151 123` calls a number. First time: asks for contacts and phone access; without phone access it opens the dialer with the number filled in |
 | `notifs` | list notifications (first time: opens the settings to allow notification access) |
+| `usage [app\|week]` | screen time today, of one app, or of the week (this and the next four rows need the Fallow app, signed with the same key) |
+| `limit [app] [minutes\|off]` | list the daily limits, or show, set or remove one (`limit youtube 30`) |
+| `block <app> <duration>` | block an app for a while (`block instagram 2h`) |
+| `focus [name] [25m\|stop\|status]` | start, stop or check a focus session |
+| `streak` | show your Fallow streak |
 | `alias`, `alias name=command words` | list aliases / define one (`alias m=open spotify`, `alias lg=ls * \| grep`); the first word of every input is expanded, saved across restarts |
 | `unalias <name>...` | remove aliases |
-| `cmd \| grep [-v] <pattern>` | filter the output lines of `ls`, `help`, `notifs` or `alias` (case-insensitive; `-v` drops matches; chainable): `ls \| grep sp`, `ls * \| grep -v google`, `help \| grep pin` |
+| `cmd \| grep [-v] <pattern>` | filter the output lines of `ls`, `help`, `notifs`, `alias` or a Fallow command (case-insensitive; `-v` drops matches; chainable): `ls \| grep sp`, `ls * \| grep -v google`, `help \| grep pin` |
 | `home` | make Term Launcher the default home app (opens the system popup) |
 | `help` | show the commands |
 | `clear` | clear the screen |

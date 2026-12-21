@@ -3,7 +3,7 @@ package io.github.leonardroepcke.launcher.core
 data class Filter(val pattern: String, val invert: Boolean)
 
 const val pipeUsage = "usage: <command> | grep [-v] <pattern>"
-const val pipeSourceError = "grep: only ls, help, notifs and alias print lines to filter"
+const val pipeSourceError = "grep: only ls, help, notifs, alias and fallow commands print lines to filter"
 
 fun parsePipe(input: String): Command {
     val segments = input.split('|')
