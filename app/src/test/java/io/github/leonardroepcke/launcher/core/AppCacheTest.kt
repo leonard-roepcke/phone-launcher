@@ -53,17 +53,4 @@ class UniqueNamesTest {
             assertEquals(referenceUniqueNames(apps), withUniqueNames(apps))
         }
     }
-
-    @Test fun resolutionIsUnchangedOnRandomAppLists() {
-        val random = Random(7)
-        repeat(200) {
-            val apps = randomApps(random)
-            val config = Config(shown = apps.map { it.key }.toSet())
-            val reference = referenceUniqueNames(apps)
-            val fast = withUniqueNames(apps)
-            listOf("clock", "clock-2", "c", "google-maps", "g", "file", "fi", "sig", "x").forEach { query ->
-                assertEquals(resolveApp(query, reference, config), resolveApp(query, fast, config))
-            }
-        }
-    }
 }

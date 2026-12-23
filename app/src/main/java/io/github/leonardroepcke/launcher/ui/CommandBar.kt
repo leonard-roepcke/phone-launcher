@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,18 +21,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.leonardroepcke.launcher.core.barCommands
-import io.github.leonardroepcke.launcher.core.openCommand
+import io.github.leonardroepcke.launcher.core.Step
+import io.github.leonardroepcke.launcher.core.barRows
 
 @Composable
-fun CommandBar(onCommand: (String) -> Unit) {
-    Row(
+fun CommandBar(onStep: (Step) -> Unit) {
+    Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        barCommands.forEach { command ->
-            val primary = command == openCommand
-            TextButton(command, "cmd-$command", primary, if (primary) 1.5f else 1f) { onCommand(command) }
+        barRows.forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { choice ->
+                    TextButton(choice.label, "cmd-${choice.label}", primary = choice.label == "open") { onStep(choice.step) }
+                }
+            }
         }
     }
 }

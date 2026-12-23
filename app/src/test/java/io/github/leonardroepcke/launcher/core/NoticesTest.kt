@@ -10,27 +10,13 @@ class NoticesTest {
     private fun withNotices(state: State, vararg notices: Notice, access: Boolean = true): State =
         reduce(state, Event.NoticesChanged(notices.toList(), access))
 
-    private fun typed(input: String, state: State): State =
-        reduce(reduce(state, Event.Typed(input)), Event.Submitted(testApps))
-
     @Test fun notifsListsAll() {
-        val state = typed("notifs", withNotices(visibleState, hello, mail))
+        val state = ran(Command.Notifs, withNotices(State(), hello, mail))
         assertEquals(listOf("signal: anna - hi", "mail: invoice"), state.history.takeLast(2).map { it.text })
     }
 
-    @Test fun notifsWhenEmpty() = assertEquals("(no notifications)", typed("notifs", withNotices(visibleState)).history.last().text)
+    @Test fun notifsWhenEmpty() = assertEquals("(no notifications)", ran(Command.Notifs, withNotices(State())).history.last().text)
 
     @Test fun notifsWithoutAccessOpensSettings() =
-        assertEquals(Effect.OpenNoticeAccess, typed("notifs", withNotices(visibleState, access = false)).effect)
-
-    @Test fun pinnedAppsKeepPinOrderAndSkipUninstalled() {
-        val config = Config(pinned = listOf(maps.key, "gone/app", spotify.key))
-        assertEquals(listOf(maps, spotify), pinnedApps(config, testApps))
-    }
-
-    @Test fun tappingPinLaunchesAndLogs() {
-        val state = reduce(visibleState, Event.AppTapped(signal))
-        assertEquals(Effect.Launch(signal), state.effect)
-        assertEquals("starting signal", state.history.last().text)
-    }
+        assertEquals(Effect.OpenNoticeAccess, ran(Command.Notifs, withNotices(State(), access = false)).effect)
 }

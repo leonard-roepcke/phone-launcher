@@ -97,6 +97,11 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - Back does nothing on the home screen.
 - Performance (see `docs/performance.md`): no binder calls or disk I/O on the main thread while typing or on Home. The app list lives in a process-wide `AppCatalog` (cached in `filesDir/apps.tsv`, refreshed in the background on resume and package broadcasts); config/session writes go through a background `DiskWriter`; keys fire on pointer down (long-press corrects with ⌫ + option; only ⌫ fires on release); release ships a baseline profile.
 - The launcher hides itself from `ls`.
+- v0.11 (user choice): buttons only. No keyboard, no text input, no command parser; this replaces every decision above about typing, aliases, pipes, globs, tab, recall, `cd`/`ls` and hidden apps. The log stays: each button echoes its command (`~ $ mv spotify media/music/`).
+- v0.11: menus are pure data. `core/Pages.kt` turns a `Menu` into a `Page` of `Choice`s, each `Choice` carries a `Step` (`Go`, `Toggle`, `Launch`, `Run`), and `menuBack` is the only definition of "up". A new feature is a new `Choice`, not new UI.
+- v0.11: categories are ordinary folders stored as paths (`media/music`). The eight built-in ones are seeded once (`folders-v2` row in config.tsv) and can be renamed, moved and deleted. An app without a placement goes to the folder named like its guessed category if it exists, else to `main`. `main` is virtual: always there, no subfolders. Deleting a folder moves its apps and subfolders up one level.
+- v0.11: folder names are tapped from suggestions or spelled on a letter pad inside the naming menu, the only place where letters are needed.
+- v0.11: `hide`/`unhide` are gone; old `shown` and `alias` rows are ignored.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.
 - Release signing key lives outside the repo at `~/.android/keystores/phone-launcher.jks` (+ `.env` with passwords) and as GitHub secrets. Losing it means users must uninstall before updating.
 

@@ -12,6 +12,7 @@ import io.github.leonardroepcke.launcher.core.ContactNumber
 import io.github.leonardroepcke.launcher.core.Line
 import io.github.leonardroepcke.launcher.core.callMessage
 import io.github.leonardroepcke.launcher.core.callNotFound
+import io.github.leonardroepcke.launcher.core.contactNames
 import io.github.leonardroepcke.launcher.core.error
 import io.github.leonardroepcke.launcher.core.findCallTarget
 import io.github.leonardroepcke.launcher.core.isPhoneNumber
@@ -28,6 +29,11 @@ fun placeCall(context: Context, query: String): Line? {
     if (!isGranted(context, Manifest.permission.READ_CONTACTS)) return null
     val target = findCallTarget(query, loadContactNumbers(context)) ?: return error(callNotFound(query))
     return startCall(context, target)
+}
+
+fun loadContactNames(context: Context): List<String>? {
+    if (!isGranted(context, Manifest.permission.READ_CONTACTS)) return null
+    return contactNames(loadContactNumbers(context))
 }
 
 private fun loadContactNumbers(context: Context): List<ContactNumber> {

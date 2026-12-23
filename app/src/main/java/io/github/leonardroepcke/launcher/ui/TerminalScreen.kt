@@ -26,14 +26,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import io.github.leonardroepcke.launcher.core.App
-import io.github.leonardroepcke.launcher.core.Category
 import io.github.leonardroepcke.launcher.core.Event
 import io.github.leonardroepcke.launcher.core.Line
 import io.github.leonardroepcke.launcher.core.LineKind
 import io.github.leonardroepcke.launcher.core.State
-import io.github.leonardroepcke.launcher.core.prompt
+import io.github.leonardroepcke.launcher.core.Step
 
-data class AppMenu(val dock: List<App>, val categories: List<Category>, val icons: Map<String, ImageBitmap?>)
+data class AppMenu(val dock: List<App>, val icons: Map<String, ImageBitmap?>)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -43,6 +42,7 @@ fun TerminalScreen(state: State, menu: AppMenu, apps: List<App>, onEvent: (Event
         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         onEvent(event)
     }
+    val onStep: (Step) -> Unit = { step -> onTap(Event.StepTapped(step, apps)) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -59,15 +59,9 @@ fun TerminalScreen(state: State, menu: AppMenu, apps: List<App>, onEvent: (Event
                 onClose = { onTap(Event.PanelShown(false)) },
             )
         }
-        Dock(menu.dock, menu.icons) { app -> onTap(Event.AppTapped(app)) }
-        InputLine(
-            prompt(state.cwd),
-            state.input,
-            onTyped = { onEvent(Event.Typed(it)) },
-            onSubmit = { onEvent(Event.Submitted(apps)) },
-        )
-        MenuPanel(state.menu, menu.categories, menu.icons, onTap)
-        CommandBar { command -> onTap(Event.CommandTapped(command, apps)) }
+        Dock(menu.dock, menu.icons) { app -> onStep(Step.Launch(app)) }
+        MenuPanel(state.menu, state.config, apps, menu.icons, onStep) { onTap(Event.BackPressed) }
+        CommandBar(onStep)
     }
 }
 

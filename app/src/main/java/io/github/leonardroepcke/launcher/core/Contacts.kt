@@ -4,7 +4,7 @@ data class ContactNumber(val name: String, val number: String, val primary: Bool
 
 data class CallTarget(val name: String, val number: String, val choices: Int = 1, val primary: Boolean = false)
 
-const val contactsHint = "call: allow contacts access, then try again"
+const val contactsHint = "call: allow contacts access to pick a contact"
 
 private val numberCharacters = "+-()/#* ".toSet()
 
@@ -12,6 +12,9 @@ fun isPhoneNumber(query: String): Boolean =
     query.any { it.isDigit() } && query.all { it.isDigit() || it in numberCharacters }
 
 fun normalizeName(name: String): String = name.trim().lowercase().split(Regex("\\s+")).joinToString(" ")
+
+fun contactNames(numbers: List<ContactNumber>): List<String> =
+    numbers.map { it.name.trim() }.filter { it.isNotEmpty() }.distinctBy(::normalizeName).sortedBy(::normalizeName)
 
 private fun matchRank(name: String, query: String): Int? = when {
     name == query -> 0

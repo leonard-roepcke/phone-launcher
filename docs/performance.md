@@ -35,8 +35,12 @@ The own keyboard, the top bar and the shade blocker are gone, which makes rows 2
 
 Not changed, on purpose:
 - The starting window stays enabled: the theme's dark `windowBackground` makes it look like the terminal itself, which is the fastest-looking cold start.
-- `reduce` per keystroke is O(1) (`applyKey` + `copy`); Tab/Enter do O(apps) resolution, under 1 ms for a few hundred apps, so no extra index was added.
+- `reduce` per tap is O(1) or O(apps) (folder changes), under 1 ms for a few hundred apps, so no extra index was added.
 - `launchMode=singleTask`, `resumeWhilePausing`, `clearTaskOnLaunch` were already right for an instant Home.
+
+## v0.11
+
+Typing is gone, so row 5 (Enter) and every "keypress" above now means a button tap.
 
 ## Measuring (release APK, real phone)
 

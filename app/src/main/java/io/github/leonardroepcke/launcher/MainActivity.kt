@@ -1,10 +1,10 @@
 package io.github.leonardroepcke.launcher
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
-import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -30,9 +30,9 @@ import io.github.leonardroepcke.launcher.android.hasNoticeAccess
 import io.github.leonardroepcke.launcher.android.askFallow
 import io.github.leonardroepcke.launcher.android.homeRoleIntent
 import io.github.leonardroepcke.launcher.android.isDefaultHome
-import io.github.leonardroepcke.launcher.android.keyOf
 import io.github.leonardroepcke.launcher.android.launchApp
 import io.github.leonardroepcke.launcher.android.loadConfig
+import io.github.leonardroepcke.launcher.android.loadContactNames
 import io.github.leonardroepcke.launcher.android.loadSession
 import io.github.leonardroepcke.launcher.android.markHomeRequestPending
 import io.github.leonardroepcke.launcher.android.noticeAccessIntent
@@ -43,18 +43,15 @@ import io.github.leonardroepcke.launcher.android.saveSession
 import io.github.leonardroepcke.launcher.android.takeHomeRequestPending
 import io.github.leonardroepcke.launcher.android.toNotice
 import io.github.leonardroepcke.launcher.core.App
-import io.github.leonardroepcke.launcher.core.Category
 import io.github.leonardroepcke.launcher.core.ControlAction
 import io.github.leonardroepcke.launcher.core.Effect
 import io.github.leonardroepcke.launcher.core.Event
 import io.github.leonardroepcke.launcher.core.Line
 import io.github.leonardroepcke.launcher.core.Menu
-import io.github.leonardroepcke.launcher.core.Recall
-import io.github.leonardroepcke.launcher.core.Session
 import io.github.leonardroepcke.launcher.core.State
-import io.github.leonardroepcke.launcher.core.categoriesOf
 import io.github.leonardroepcke.launcher.core.contactsHint
 import io.github.leonardroepcke.launcher.core.dockApps
+import io.github.leonardroepcke.launcher.core.listingOf
 import io.github.leonardroepcke.launcher.core.output
 import io.github.leonardroepcke.launcher.core.reduce
 import io.github.leonardroepcke.launcher.core.themeOf
@@ -89,7 +86,9 @@ class MainActivity : ComponentActivity() {
         reportPendingHomeRequest()
     }
 
-    private val callRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    private val callRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted[Manifest.permission.READ_CONTACTS] == true) showContacts()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val config = loadConfig(this)
@@ -97,8 +96,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppCatalog.start(this)
         apps = AppCatalog.apps.value
-        val session = loadSession(this, config)
-        state = state.copy(config = config, history = session.history, cwd = session.cwd, recall = Recall(session.recall))
+        state = state.copy(config = config, history = loadSession(this))
         setContent { Content() }
         window.decorView.post { Torch.watch(this) }
         collectWhileStarted()
@@ -109,19 +107,18 @@ class MainActivity : ComponentActivity() {
     private fun Content() {
         BackHandler { dispatch(Event.BackPressed) }
         val dock = remember(state.config, apps) { dockApps(state.config, apps) }
-        val categories = remember(state.config, apps) { categoriesOf(apps, state.config) }
-        val wanted = remember(dock, categories, state.menu) { dock + categories.flatMap { it.top } + expandedApps(categories) }
+        val wanted = remember(dock, state.config, apps, state.menu) { dock + listedApps() }
         LaunchedEffect(wanted, icons) {
             AppCatalog.loadIcons(this@MainActivity, wanted, (dockIconDp * resources.displayMetrics.density).toInt())
         }
         TerminalTheme(themeOf(state.config)) {
-            TerminalScreen(state, AppMenu(dock, categories, icons), apps, ::dispatch)
+            TerminalScreen(state, AppMenu(dock, icons), apps, ::dispatch)
         }
     }
 
-    private fun expandedApps(categories: List<Category>): List<App> {
-        val menu = state.menu as? Menu.Apps ?: return emptyList()
-        return if (menu.expanded) categories.find { it.name == menu.category }?.all.orEmpty() else emptyList()
+    private fun listedApps(): List<App> {
+        val menu = state.menu as? Menu.Browse ?: return emptyList()
+        return listingOf(menu, state.config, apps).apps
     }
 
     private fun collectWhileStarted() {
@@ -157,11 +154,6 @@ class MainActivity : ComponentActivity() {
         if (!awaitingHomeResult) reportPendingHomeRequest()
     }
 
-    override fun onStop() {
-        super.onStop()
-        currentFocus?.clearFocus()
-    }
-
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         AppCatalog.refresh(this)
@@ -182,21 +174,13 @@ class MainActivity : ComponentActivity() {
         if (takeHomeRequestPending(this)) dispatch(Event.HomeChecked(isDefaultHome(this)))
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val key = keyOf(event.keyCode, event) ?: return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_DOWN) dispatch(Event.Pressed(key, apps))
-        return true
-    }
-
     private fun dispatch(event: Event) {
         val previous = state
         val next = reduce(previous, event)
         state = next.copy(effect = null)
         if (next.config != previous.config) saveConfig(this, next.config)
         if (next.config.theme != previous.config.theme) applySystemBars(this, themeOf(next.config).palette)
-        if (next.history != previous.history || next.cwd != previous.cwd) {
-            saveSession(this, Session(next.history, next.cwd, next.recall.entries))
-        }
+        if (next.history != previous.history) saveSession(this, next.history)
         next.effect?.let(::run)
     }
 
@@ -205,6 +189,7 @@ class MainActivity : ComponentActivity() {
             is Effect.Launch -> dispatch(Event.LaunchFinished(effect.app, launchApp(this, effect.app)))
             is Effect.Control -> control(effect.action)
             is Effect.Call -> call(effect.query)
+            Effect.LoadContacts -> showContacts()
             Effect.OpenNoticeAccess -> startActivity(noticeAccessIntent())
             is Effect.AskFallow -> forwardToFallow(effect)
             Effect.RequestHome -> requestHome()
@@ -226,10 +211,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showContacts() {
+        lifecycleScope.launch {
+            val names = withContext(Dispatchers.IO) { loadContactNames(applicationContext) }
+            dispatch(if (names == null) Event.CallDone(requestCallAccess()) else Event.ContactsLoaded(names))
+        }
+    }
+
     private fun forwardToFallow(effect: Effect.AskFallow) {
         lifecycleScope.launch {
             val reply = withContext(fallowDispatcher) { askFallow(applicationContext, effect.line) }
-            dispatch(Event.FallowAnswered(reply, effect.filters))
+            dispatch(Event.FallowAnswered(reply))
         }
     }
 

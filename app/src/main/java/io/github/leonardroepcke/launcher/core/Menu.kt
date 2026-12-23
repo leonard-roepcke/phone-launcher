@@ -1,20 +1,100 @@
 package io.github.leonardroepcke.launcher.core
 
+enum class Goal(val title: String) {
+    Open("open"),
+    Move("mv"),
+    Pin("pin"),
+    Usage("usage"),
+    Limit("limit"),
+    Block("block"),
+}
+
+enum class Topic { Actions, More, Themes, Usage, Limit, Focus }
+
+sealed interface FolderUse {
+    data object NewIn : FolderUse
+    data object Rename : FolderUse
+    data object Move : FolderUse
+    data object Delete : FolderUse
+    data class MoveInto(val source: String) : FolderUse
+    data class AppsInto(val origin: Menu.Browse) : FolderUse
+}
+
 sealed interface Menu {
     data object Closed : Menu
-    data object Categories : Menu
-    data class Apps(val category: String, val expanded: Boolean = false) : Menu
+    data class Topics(val topic: Topic) : Menu
+    data class Browse(
+        val goal: Goal,
+        val folder: String = topLevel,
+        val expanded: Boolean = false,
+        val selected: Set<String> = emptySet(),
+    ) : Menu
+    data class PickFolder(val use: FolderUse) : Menu
+    data class ConfirmDelete(val folder: String) : Menu
+    data class Naming(val parent: String, val renamed: String? = null, val text: String = "") : Menu
+    data class PickLimit(val origin: Browse, val app: App) : Menu
+    data class PickBlock(val origin: Browse, val app: App) : Menu
+    data class Contacts(val names: List<String>, val initial: String? = null) : Menu
 }
 
-const val openCommand = "open"
+sealed interface Step {
+    data class Go(val menu: Menu) : Step
+    data class Toggle(val menu: Menu) : Step
+    data class Launch(val app: App) : Step
+    data class Run(val command: Command, val next: Menu = Menu.Closed) : Step
+}
 
-val barCommands: List<String> = listOf(openCommand, "ctl", "torch", "wifi", "clear")
+data class Choice(val label: String, val step: Step)
+
+data class Page(val title: String, val choices: List<Choice>, val columns: Int = 3)
+
+val openMenu: Menu = Menu.Browse(Goal.Open)
+val actionsMenu: Menu = Menu.Topics(Topic.Actions)
+val moreMenu: Menu = Menu.Topics(Topic.More)
+
+val barRows: List<List<Choice>> = listOf(
+    listOf(
+        Choice("open", Step.Toggle(openMenu)),
+        Choice("mv", Step.Toggle(actionsMenu)),
+        Choice("ctl", Step.Run(Command.Ctl)),
+    ),
+    listOf(
+        Choice("torch", Step.Run(Command.Flip(Switch.Torch))),
+        Choice("wifi", Step.Run(Command.Flip(Switch.Wifi))),
+        Choice("more", Step.Toggle(moreMenu)),
+        Choice("clear", Step.Run(Command.Clear)),
+    ),
+)
 
 fun menuBack(menu: Menu): Menu = when (menu) {
-    is Menu.Apps -> Menu.Categories
-    Menu.Categories, Menu.Closed -> Menu.Closed
+    Menu.Closed -> Menu.Closed
+    is Menu.Topics -> if (menu.topic == Topic.Actions || menu.topic == Topic.More) Menu.Closed else moreMenu
+    is Menu.Browse -> if (menu.folder == topLevel) browseOrigin(menu.goal) else enter(menu, parentOf(menu.folder))
+    is Menu.PickFolder -> folderPickOrigin(menu.use)
+    is Menu.ConfirmDelete -> Menu.PickFolder(FolderUse.Delete)
+    is Menu.Naming -> Menu.PickFolder(if (menu.renamed == null) FolderUse.NewIn else FolderUse.Rename)
+    is Menu.PickLimit -> menu.origin
+    is Menu.PickBlock -> menu.origin
+    is Menu.Contacts -> if (menu.initial == null) moreMenu else menu.copy(initial = null)
 }
 
-fun menuExpanded(menu: Menu): Menu = if (menu is Menu.Apps) menu.copy(expanded = true) else menu
+private fun browseOrigin(goal: Goal): Menu = when (goal) {
+    Goal.Open -> Menu.Closed
+    Goal.Move, Goal.Pin -> actionsMenu
+    Goal.Usage -> Menu.Topics(Topic.Usage)
+    Goal.Limit -> Menu.Topics(Topic.Limit)
+    Goal.Block -> moreMenu
+}
 
-fun menuToggled(menu: Menu): Menu = if (menu == Menu.Closed) Menu.Categories else Menu.Closed
+private fun folderPickOrigin(use: FolderUse): Menu = when (use) {
+    is FolderUse.AppsInto -> use.origin
+    is FolderUse.MoveInto -> Menu.PickFolder(FolderUse.Move)
+    else -> actionsMenu
+}
+
+fun menuRoot(menu: Menu): Menu =
+    generateSequence(menu) { current -> menuBack(current).takeIf { it != Menu.Closed } }.last()
+
+fun menuToggled(current: Menu, target: Menu): Menu = if (menuRoot(current) == target) Menu.Closed else target
+
+fun enter(menu: Menu.Browse, folder: String): Menu.Browse = menu.copy(folder = folder, expanded = false)

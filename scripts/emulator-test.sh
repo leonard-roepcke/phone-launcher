@@ -54,10 +54,6 @@ tap_bar() {
     fi
     "$adb" shell input tap ${bar[$1]}
 }
-type_line() {
-    "$adb" shell input text "${1// /%s}"
-    "$adb" shell input keyevent KEYCODE_ENTER
-}
 home() { "$adb" shell input keyevent KEYCODE_HOME; }
 back() { "$adb" shell input keyevent KEYCODE_BACK; }
 in_front() {
@@ -74,7 +70,6 @@ focus_is() {
     done
     return 1
 }
-keyboard_shown() { "$adb" shell dumpsys input_method | grep -q "mInputShown=true"; }
 
 "$adb" uninstall "$package" > /dev/null 2>&1
 "$adb" install "$apk" > /dev/null || exit 1
@@ -87,8 +82,7 @@ check "declining prints a hint" wait_for "not the default home app yet"
 home
 
 check "command bar is shown" wait_for 'resource-id="cmd-open"'
-check "own keyboard and top bar are gone" not has 'resource-id="\(key-enter\|top-bar\)"'
-check "system keyboard stays hidden" not keyboard_shown
+check "there is no text input" not has 'EditText'
 "$adb" shell cmd statusbar expand-notifications
 sleep 2
 check "notification shade stays open" focus_is StatusBar
@@ -97,19 +91,19 @@ check "closing the shade returns to the launcher" focus_is "$package"
 sleep 0.5
 
 tap_bar open
-check "open lists categories" wait_for 'resource-id="cat-tools"'
-shot 01-categories
-tap_id cat-tools
-check "category lists apps" wait_for 'resource-id="app-settings"'
+check "open lists folders" wait_for 'resource-id="choice-tools/"'
+shot 01-folders
+tap_id choice-tools/
+check "folder lists apps" wait_for 'resource-id="app-settings"'
 shot 02-apps
 back
-check "back returns to the categories" wait_for 'resource-id="cat-tools"'
-tap_id cat-tools
+check "back returns to the folders" wait_for 'resource-id="choice-tools/"'
+tap_id choice-tools/
 tap_id app-settings
 check "third tap launches the app" in_front com.android.settings
 home
 check "launched app appears in the dock" wait_for 'resource-id="pin-settings"'
-check "menu is closed after a launch" not has 'resource-id="app-list"'
+check "menu is closed after a launch" not has 'resource-id="menu"'
 tap_id pin-settings
 check "dock launches with one tap" in_front com.android.settings
 home
@@ -124,23 +118,24 @@ sleep 1
 look
 check "home closes the control center" not has 'resource-id="control-panel"'
 
-tap_id input
-sleep 1
-check "tapping the prompt opens the system keyboard" keyboard_shown
-back
-type_line "mkdir uni"
-type_line "mv clock uni"
-tap_bar open
-check "own folder becomes a category" wait_for 'resource-id="cat-uni"'
-back
+tap_bar mv
+tap_id "choice-new dir"
+tap_id "choice-tools/"
+tap_id choice-games
+tap_id "choice-move app"
+tap_id "choice-tools/"
+tap_id app-clock
+tap_id menu-move
+tap_id "choice-tools/games/"
+check "mv puts an app into a new subfolder" wait_for 'text="~ $ mv clock tools/games/"'
 "$adb" shell am force-stop "$package"
 home
-check "history survives a restart" wait_for 'text="created uni/"'
+check "history survives a restart" wait_for 'text="~ $ mkdir tools/games/"'
 sleep 2
 tap_bar clear
 sleep 1
 look
-check "clear empties the history" not has 'text="created uni/"'
+check "clear empties the history" not has 'text="~ $ mkdir tools/games/"'
 shot 04-idle
 
 check "no crashes" test -z "$("$adb" logcat -d -b crash | grep "$package")"

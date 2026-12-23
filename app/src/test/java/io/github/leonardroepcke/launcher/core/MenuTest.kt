@@ -7,87 +7,147 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MenuTest {
-    private val games = ('a'..'g').map { App("Game $it", "games.$it", "Main", category = "games") }
+    private val everyMenu: List<Menu> =
+        Topic.entries.map { Menu.Topics(it) } +
+            Goal.entries.map { Menu.Browse(it, "media/music") } +
+            listOf(FolderUse.NewIn, FolderUse.Rename, FolderUse.Move, FolderUse.Delete, FolderUse.MoveInto("media"))
+                .map { Menu.PickFolder(it) } +
+            Menu.PickFolder(FolderUse.AppsInto(Menu.Browse(Goal.Move, "media"))) +
+            Menu.ConfirmDelete("media") + Menu.Naming("media") + Menu.Naming("media", "media/music") +
+            Menu.PickLimit(Menu.Browse(Goal.Limit), signal) + Menu.PickBlock(Menu.Browse(Goal.Block), signal) +
+            Menu.Contacts(listOf("Anna"), "A")
 
-    private fun after(vararg events: Event, state: State = visibleState): State = events.fold(state, ::reduce)
+    private fun browse(state: State): Menu.Browse = state.menu as Menu.Browse
 
-    private val openTapped = Event.CommandTapped("open", testApps)
+    private fun enterFolder(state: State, folder: String): State = tapped(state, Step.Go(enter(browse(state), folder)))
+
+    private fun tapApp(state: State, app: App): State = tapped(state, appStep(browse(state), app, state.config))
 
     @Test fun threeTapsLaunchAnApp() {
-        val state = after(openTapped, Event.CategoryTapped("social"), Event.AppTapped(signal))
+        val state = tapApp(enterFolder(tapBar(State(), "open"), "social"), signal)
         assertEquals(Effect.Launch(signal), state.effect)
         assertEquals(Menu.Closed, state.menu)
+        assertEquals("starting signal", state.history.last().text)
     }
 
-    @Test fun openTogglesTheMenu() {
-        assertEquals(Menu.Categories, after(openTapped).menu)
-        assertEquals(Menu.Closed, after(openTapped, openTapped).menu)
+    @Test fun barButtonsToggleTheirMenu() {
+        val opened = tapBar(State(panelOpen = true), "open")
+        assertFalse(opened.panelOpen)
+        assertEquals(Menu.Closed, tapBar(enterFolder(opened, "social"), "open").menu)
+        assertEquals(actionsMenu, tapBar(opened, "mv").menu)
+        assertEquals(Menu.Closed, tapBar(choose(tapBar(opened, "mv"), "new dir"), "mv").menu)
     }
 
-    @Test fun openClosesTheControlPanel() = assertFalse(after(Event.PanelShown(true), openTapped).panelOpen)
+    @Test fun openHidesEmptyFolders() =
+        assertEquals(listOf("media", "social", "travel", "main"), listingOf(Menu.Browse(Goal.Open), Config(), testApps).folders)
 
-    @Test fun backWalksUpOneLevel() {
-        val inCategory = after(openTapped, Event.CategoryTapped("games"))
-        assertEquals(Menu.Categories, reduce(inCategory, Event.BackPressed).menu)
-        assertEquals(Menu.Closed, after(Event.BackPressed, Event.BackPressed, state = inCategory).menu)
+    @Test fun openShowsFiveAppsThenAll() {
+        val games = ('a'..'g').map { App("Game $it", "games.$it", "Main", category = "games") }
+        val menu = Menu.Browse(Goal.Open, "games")
+        assertEquals(2, listingOf(menu, Config(), games).remaining)
+        assertEquals(games, listingOf(menu.copy(expanded = true), Config(), games).apps)
+        assertEquals(games, listingOf(menu.copy(goal = Goal.Move), Config(), games).apps)
     }
 
-    @Test fun backClosesTheControlPanel() = assertFalse(after(Event.PanelShown(true), Event.BackPressed).panelOpen)
-
-    @Test fun homeClosesEverything() {
-        val state = after(Event.PanelShown(true), Event.HomePressed)
-        assertFalse(state.panelOpen)
-        assertEquals(Menu.Closed, after(openTapped, Event.HomePressed).menu)
+    @Test fun movesSeveralAppsWithButtonsOnly() {
+        val picking = enterFolder(choose(tapBar(State(), "mv"), "move app"), mainFolder)
+        assertNull(moveChoice(browse(picking)))
+        val selected = tapApp(tapApp(picking, fileApp), filesApp)
+        val moved = choose(tapped(selected, moveChoice(browse(selected))!!.step), "tools/")
+        assertEquals(listOf("tools", "tools"), listOf(fileApp, filesApp).map { folderOf(moved.config, it) })
+        assertEquals("~ $ mv file files tools/", moved.history.last().text)
+        assertEquals(Menu.Browse(Goal.Move, mainFolder), moved.menu)
     }
 
-    @Test fun moreExpandsTheCategory() =
-        assertEquals(Menu.Apps("games", expanded = true), after(Event.CategoryTapped("games"), Event.MoreTapped).menu)
-
-    @Test fun barCommandRunsAndKeepsTheDraft() {
-        val state = after(Event.Typed("mkdir ga"), Event.CommandTapped("ctl", testApps))
-        assertTrue(state.panelOpen)
-        assertEquals("mkdir ga", state.input)
-        assertEquals(visibleState.recall, state.recall)
+    @Test fun tappingASelectedAppDeselectsIt() {
+        val picking = tapped(State(), Step.Go(Menu.Browse(Goal.Move, mainFolder)))
+        assertEquals(emptySet<String>(), browse(tapApp(tapApp(picking, fileApp), fileApp)).selected)
     }
 
-    @Test fun everyBarCommandIsKnown() = assertTrue(commandNames.containsAll(barCommands))
-
-    @Test fun categoryShowsFiveAppsAndKeepsAll() {
-        val category = categoriesOf(games, Config()).single()
-        assertEquals(games.take(topAppCount), category.top)
-        assertEquals(games, category.all)
+    @Test fun createsASubfolderBySpelling() {
+        val naming = choose(choose(tapBar(State(), "mv"), "new dir"), "media/")
+        val typed = "livex".fold(naming) { state, letter -> tapped(state, letterStep(state.menu as Menu.Naming, letter)) }
+        val erased = tapped(typed, eraseStep(typed.menu as Menu.Naming))
+        val done = tapped(erased, confirmNameStep(erased.menu as Menu.Naming, erased.config)!!)
+        assertTrue("media/live" in done.config.folders)
+        assertEquals("~ $ mkdir media/live/", done.history.last().text)
+        assertEquals(actionsMenu, done.menu)
     }
 
-    @Test fun mostLaunchedAppsMakeTheTopFive() {
-        val config = Config(launches = mapOf(games.last().key to 2))
-        assertTrue(games.last() in topApps(games, config))
+    @Test fun takenOrEmptyNamesCannotBeConfirmed() {
+        assertNull(confirmNameStep(Menu.Naming(topLevel, text = "media"), Config()))
+        assertNull(confirmNameStep(Menu.Naming(topLevel), Config()))
     }
 
-    @Test fun visibleAppsBeatHiddenOnes() =
-        assertTrue(games.last() in topApps(games, Config(shown = setOf(games.last().key))))
+    @Test fun suggestionsAreFreeNames() {
+        val labels = nameSuggestions(Menu.Naming(topLevel), Config()).map { it.label }
+        assertEquals(maxSuggestions, labels.size)
+        assertTrue(labels.none { it in builtInFolders })
+    }
 
-    @Test fun ownFolderReplacesTheGuessedCategory() {
-        val config = Config(folders = setOf("uni"), placement = mapOf(games.first().key to "uni"))
-        assertEquals(listOf("uni", "games"), categoriesOf(games, config).map { it.name })
+    @Test fun renamesAFolder() {
+        val naming = choose(choose(tapBar(State(), "mv"), "rename dir"), "media/").menu as Menu.Naming
+        assertEquals("media", naming.text)
+        val state = tapped(State(), confirmNameStep(naming.copy(text = "sound"), Config())!!)
+        assertEquals("sound", folderOf(state.config, spotify))
+    }
+
+    @Test fun movesAFolderIntoAnother() {
+        val state = choose(choose(choose(tapBar(State(), "mv"), "move dir"), "media/"), "work/")
+        assertEquals("work/media", folderOf(state.config, spotify))
+    }
+
+    @Test fun folderCannotMoveIntoItselfOrWhereItIs() {
+        val config = Config(folders = setOf("a", "a/b", "c", "c/b"))
+        fun targets(source: String) =
+            pageOf(Menu.PickFolder(FolderUse.MoveInto(source)), config, testApps)!!.choices.map { it.label }
+        assertEquals(listOf("c/", "c/b/"), targets("a"))
+        assertEquals(listOf("~/"), targets("a/b").filter { it != "c/b/" })
+    }
+
+    @Test fun deleteAsksFirst() {
+        val asking = choose(choose(tapBar(State(), "mv"), "delete dir"), "media/")
+        assertTrue("media" in asking.config.folders)
+        val deleted = choose(asking, "delete")
+        assertFalse("media" in deleted.config.folders)
+        assertEquals("1 app moved to main/", deleted.history.last().text)
+    }
+
+    @Test fun pinTogglesAndStaysOpen() {
+        val picking = enterFolder(choose(tapBar(State(), "mv"), "pin app"), "media")
+        val pinned = tapApp(picking, spotify)
+        assertEquals(listOf(spotify.key), pinned.config.pinned)
+        assertEquals(picking.menu, pinned.menu)
+        assertEquals(emptyList<String>(), tapApp(pinned, spotify).config.pinned)
+    }
+
+    @Test fun pinHasLimit() {
+        val full = State(config = Config(pinned = List(maxPinned) { "pkg/$it" }))
+        val state = ran(Command.Pin(signal), full)
+        assertEquals(full.config.pinned, state.config.pinned)
+        assertEquals(LineKind.Error, state.history.last().kind)
+    }
+
+    @Test fun everyMenuLeadsBackToTheBar() {
+        val roots = setOf(openMenu, actionsMenu, moreMenu)
+        everyMenu.forEach { assertTrue("$it", menuRoot(it) in roots) }
+    }
+
+    @Test fun backWalksUpTheFolders() {
+        val state = State(menu = Menu.Browse(Goal.Open, "media/music", expanded = true))
+        assertEquals(Menu.Browse(Goal.Open, "media"), reduce(state, Event.BackPressed).menu)
+        assertEquals(Menu.Closed, List(3) { Event.BackPressed }.fold(state, ::reduce).menu)
+    }
+
+    @Test fun backAndHomeCloseTheControlPanel() {
+        assertFalse(reduce(State(panelOpen = true), Event.BackPressed).panelOpen)
+        val home = reduce(State(panelOpen = true, menu = moreMenu), Event.HomePressed)
+        assertFalse(home.panelOpen)
+        assertEquals(Menu.Closed, home.menu)
     }
 
     @Test fun launchesAreCountedOnlyOnSuccess() {
-        val launched = after(Event.LaunchFinished(signal, succeeded = true))
-        assertEquals(1, launchesOf(launched.config, signal))
-        assertEquals(0, launchesOf(after(Event.LaunchFinished(signal, succeeded = false)).config, signal))
+        assertEquals(1, launchesOf(reduce(State(), Event.LaunchFinished(signal, succeeded = true)).config, signal))
+        assertEquals(0, launchesOf(reduce(State(), Event.LaunchFinished(signal, succeeded = false)).config, signal))
     }
-
-    @Test fun dockFallsBackToMostLaunched() {
-        assertEquals(emptyList<App>(), dockApps(Config(), testApps))
-        assertEquals(listOf(signal), dockApps(countLaunch(Config(), signal), testApps))
-        assertEquals(listOf(maps), dockApps(countLaunch(Config(pinned = listOf(maps.key)), signal), testApps))
-    }
-
-    @Test fun systemCategoryWinsOverTheGuess() {
-        assertEquals("games", guessCategory("games", "com.example.mail"))
-        assertEquals("social", guessCategory(null, "org.thoughtcrime.securesms"))
-        assertEquals(otherCategory, guessCategory(null, "x.y"))
-    }
-
-    @Test fun openTapHasNoEffect() = assertNull(after(openTapped).effect)
 }

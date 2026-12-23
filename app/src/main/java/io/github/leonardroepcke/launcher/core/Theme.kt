@@ -90,9 +90,6 @@ fun themeNamed(name: String): Theme? = themes.find { it.name == name.lowercase()
 
 fun themeOf(config: Config): Theme = themeNamed(config.theme) ?: themes.first { it.name == defaultThemeName }
 
-fun themeListLines(current: String): List<String> =
-    themes.map { if (it.name == current) "* ${it.name}" else "  ${it.name}" }
-
 private fun channel(color: Long, shift: Int): Float = ((color shr shift) and 0xFF).toFloat() / 255f
 
 fun relativeLuminance(color: Long): Float =

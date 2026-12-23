@@ -17,19 +17,21 @@ class ContactsTest {
         ContactNumber("Anna", "0151 666"),
     )
 
-    @Test fun parsesCall() = assertEquals(Command.Call("anna müller"), parse("call anna müller"))
-
-    @Test fun callNeedsName() = assertEquals(Command.Usage("usage: call <name|number>"), parse("call"))
-
-    @Test fun callIsCommand() = assertTrue("call" in commandNames)
-
-    @Test fun callBecomesEffect() {
-        val state = reduce(reduce(visibleState, Event.Typed("call mama")), Event.Submitted(testApps))
-        assertEquals(Effect.Call("mama"), state.effect)
+    @Test fun callIsPickedByInitial() {
+        val asked = choose(tapBar(State(), "more"), "call")
+        assertEquals(Effect.LoadContacts, asked.effect)
+        val listed = reduce(asked.copy(effect = null), Event.ContactsLoaded(contactNames(book)))
+        assertEquals(Effect.Call("Bob"), choose(choose(listed, "B"), "Bob").effect)
     }
 
+    @Test fun contactNamesAreSortedAndUnique() =
+        assertEquals(listOf("Anna", "Anna Müller", "Annabell Roth", "Bob", "Mama"), contactNames(book))
+
+    @Test fun noContactsIsAnError() =
+        assertEquals(LineKind.Error, reduce(State(), Event.ContactsLoaded(emptyList())).history.last().kind)
+
     @Test fun callResultIsLogged() {
-        val state = reduce(visibleState.copy(effect = Effect.Call("x")), Event.CallDone(error(callNotFound("x"))))
+        val state = reduce(State().copy(effect = Effect.Call("x")), Event.CallDone(error(callNotFound("x"))))
         assertNull(state.effect)
         assertEquals(Line("call: no contact: x", LineKind.Error), state.history.last())
     }
