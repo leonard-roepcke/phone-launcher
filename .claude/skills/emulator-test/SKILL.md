@@ -28,4 +28,9 @@ only the few adb steps that cover the changed feature.
 4. Must print `ALL PASSED`, for the debug and the signed release APK (R8). Look at the screenshots for layout problems.
 5. New bug found: add a unit test in `app/src/test` if it's in `core/`, otherwise a check in the script.
 
+## Testing drag and drop
+`input swipe` never triggers the long-press. Use `input motionevent DOWN x y`, wait 1 s, `MOVE` once by at least 60 px, dump the UI
+to find the `drop-<folder>/` targets (they only exist while dragging), `MOVE` there, then `UP`. Always dump again before reading
+coordinates: the dock appearing shifts the panel. The sort card needs no long-press.
+
 Stop the emulator afterwards: `~/Android/Sdk/platform-tools/adb emu kill`.

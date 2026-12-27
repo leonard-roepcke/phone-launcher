@@ -49,15 +49,18 @@ import io.github.leonardroepcke.launcher.core.Event
 import io.github.leonardroepcke.launcher.core.Line
 import io.github.leonardroepcke.launcher.core.Menu
 import io.github.leonardroepcke.launcher.core.State
+import io.github.leonardroepcke.launcher.core.appsUnder
 import io.github.leonardroepcke.launcher.core.contactsHint
 import io.github.leonardroepcke.launcher.core.dockApps
 import io.github.leonardroepcke.launcher.core.listingOf
 import io.github.leonardroepcke.launcher.core.output
 import io.github.leonardroepcke.launcher.core.reduce
 import io.github.leonardroepcke.launcher.core.themeOf
+import io.github.leonardroepcke.launcher.core.unsortedApps
 import io.github.leonardroepcke.launcher.ui.AppMenu
 import io.github.leonardroepcke.launcher.ui.TerminalScreen
 import io.github.leonardroepcke.launcher.ui.TerminalTheme
+import io.github.leonardroepcke.launcher.ui.previewIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -66,8 +69,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val sortLookahead = 6
 private const val controlRefreshMillis = 1000L
-private const val dockIconDp = 40
+private const val iconDp = 72
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private val controlDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -109,7 +113,7 @@ class MainActivity : ComponentActivity() {
         val dock = remember(state.config, apps) { dockApps(state.config, apps) }
         val wanted = remember(dock, state.config, apps, state.menu) { dock + listedApps() }
         LaunchedEffect(wanted, icons) {
-            AppCatalog.loadIcons(this@MainActivity, wanted, (dockIconDp * resources.displayMetrics.density).toInt())
+            AppCatalog.loadIcons(this@MainActivity, wanted, (iconDp * resources.displayMetrics.density).toInt())
         }
         TerminalTheme(themeOf(state.config)) {
             TerminalScreen(state, AppMenu(dock, icons), apps, ::dispatch)
@@ -117,8 +121,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun listedApps(): List<App> {
-        val menu = state.menu as? Menu.Browse ?: return emptyList()
-        return listingOf(menu, state.config, apps).apps
+        val menu = state.menu
+        if (menu is Menu.Sort) return unsortedApps(state.config, apps).take(sortLookahead)
+        if (menu !is Menu.Browse) return emptyList()
+        val listing = listingOf(menu, state.config, apps)
+        return listing.apps + listing.folders.flatMap { appsUnder(state.config, apps, it).take(previewIcons) }
     }
 
     private fun collectWhileStarted() {

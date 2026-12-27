@@ -23,6 +23,8 @@ data class State(
     val controls: Controls = Controls(),
     val panelOpen: Boolean = false,
     val menu: Menu = Menu.Closed,
+    val undo: List<Layout> = emptyList(),
+    val undoOffered: Boolean = false,
 )
 
 sealed interface Event {
@@ -37,6 +39,7 @@ sealed interface Event {
     data class ControlDone(val message: String?) : Event
     data class PanelShown(val open: Boolean) : Event
     data class ContactsLoaded(val names: List<String>) : Event
+    data object UndoOfferEnded : Event
     data class CallDone(val line: Line) : Event
     data class FallowAnswered(val reply: FallowReply) : Event
 }
@@ -57,6 +60,7 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.ControlDone -> finishControl(state, event.message)
     is Event.PanelShown -> state.copy(panelOpen = event.open)
     is Event.ContactsLoaded -> showContacts(state, event.names)
+    Event.UndoOfferEnded -> state.copy(undoOffered = false)
     is Event.CallDone -> state.copy(effect = null).withHistory(state.history + event.line)
     is Event.FallowAnswered -> state.withHistory(state.history + fallowLines(event.reply))
 }
@@ -75,16 +79,28 @@ private fun run(state: State, command: Command, apps: List<App>): State {
         Command.Home -> echoed.copy(effect = Effect.RequestHome)
         Command.Notifs -> notifs(echoed)
         Command.Ctl -> echoed.copy(panelOpen = !state.panelOpen)
+        Command.Undo -> undo(echoed)
         Command.Contacts -> echoed.copy(effect = Effect.LoadContacts)
         is Command.Flip -> echoed.copy(effect = Effect.Control(ControlAction.Flip(command.switch, null)))
         is Command.Call -> echoed.copy(effect = Effect.Call(command.name))
         is Command.Fallow -> echoed.copy(effect = Effect.AskFallow(command.line))
-        else -> applyOutcome(echoed, execute(command, apps, state.config))
+        else -> {
+            val outcome = execute(command, apps, state.config)
+            if (command is Command.Pin && outcome == Outcome(emptyList(), state.config)) state else applyOutcome(echoed, outcome)
+        }
     }
 }
 
 private fun applyOutcome(state: State, outcome: Outcome): State =
-    state.withHistory(state.history + outcome.lines).copy(config = outcome.config)
+    remembered(state.undo, state.config, outcome.config).let { undo ->
+        state.withHistory(state.history + outcome.lines)
+            .copy(config = outcome.config, undo = undo, undoOffered = undo != state.undo)
+    }
+
+private fun undo(state: State): State {
+    val layout = state.undo.lastOrNull() ?: return state.withHistory(state.history + error("undo: nothing to undo"))
+    return state.copy(config = withLayout(state.config, layout), undo = state.undo.dropLast(1), undoOffered = false)
+}
 
 private fun goBack(state: State): State =
     if (state.menu == Menu.Closed) state.copy(panelOpen = false) else state.copy(menu = menuBack(state.menu))

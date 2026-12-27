@@ -2,14 +2,14 @@
 
 A minimal Android home screen that looks like a terminal. Everything works with buttons; the log above them shows what each tap did.
 
-<img src="docs/screenshot.png" width="300" alt="Term Launcher with an open folder">
+<img src="docs/screenshot.png" width="300" alt="Dragging an app onto a folder">
 
 ## Buttons
 
 | Button | What it does |
 |---|---|
 | `open` | browse your folders and launch an app |
-| `mv` | organize: move apps, pin apps, create, move, rename and delete folders |
+| `mv` | organize: sort apps, undo, move apps, pin apps, create, move, rename and delete folders |
 | `ctl` | control center: wifi, bluetooth, torch, dnd, hotspot, brightness, volume |
 | `torch`, `wifi` | toggle the flashlight, open the wifi panel |
 | `more` | everything else, see below |
@@ -20,10 +20,29 @@ Android's Back goes up one level, Home closes everything. Tapping a menu's butto
 ## Launching with three taps
 
 1. Tap `open`: your folders appear.
-2. Tap a folder: its subfolders and its five most launched apps appear, `+ n more` shows the rest.
+2. Tap a folder: its subfolders and apps appear. A folder with more than eight apps shows the seven most launched ones, `more` shows the rest.
 3. Tap an app.
 
 The dock above the buttons launches with a single tap. It shows your pinned apps, or the five most launched ones if nothing is pinned.
+
+## Drag and drop
+
+Hold an app or a folder until it lifts, then drag it. All your folders appear as drop targets.
+
+| Drag | Onto | Result |
+|---|---|---|
+| app | a folder | moves it there |
+| app | `+ new` | creates a folder for it |
+| app | the dock | pins it at that spot; dragging inside the dock reorders it |
+| dock app | the area above the folders | unpins it |
+| folder | another folder | moves it inside |
+| folder | `rename`, `delete` | renames or deletes it (delete asks first) |
+
+With several apps ticked in `move app`, dragging one takes them all. After every change an `undo` button appears next to the log for five seconds; `mv` → `undo` goes back further.
+
+## Sorting all apps
+
+Tap `sort n` in the top right of `open`, or `mv` → `sort apps`. It shows one app at a time: drag it onto a folder, tap a folder, or keep it where it is. Progress is saved, so you can stop and continue later. Newly installed apps show up there too.
 
 ## Folders
 
@@ -33,6 +52,8 @@ A new app goes into the folder that matches its Android category (or a guess fro
 
 | `mv` action | How |
 |---|---|
+| `sort apps` | go through every app once, see above |
+| `undo` | take back the last change to folders, pins or sorting |
 | `move app` | pick a folder, tick one or more apps, `move n apps to ...`, tap the target |
 | `pin app` | tick apps for the dock (max 8) |
 | `new dir` | pick where, then tap a suggested name or spell one |
@@ -88,4 +109,4 @@ Releases: pushing a tag `vX.Y.Z` makes GitHub Actions build a signed APK and att
 
 ## License
 
-MIT
+MIT. The UI font is [Outfit](licenses/Outfit-OFL.txt) (SIL Open Font License).

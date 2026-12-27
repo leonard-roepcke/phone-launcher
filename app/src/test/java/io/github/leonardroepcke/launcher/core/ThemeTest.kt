@@ -16,7 +16,7 @@ class ThemeTest {
     @Test fun pickingAThemeSwitchesAndMarksIt() {
         val state = choose(choose(tapBar(State(), "more"), "theme"), "nord")
         assertEquals("nord", state.config.theme)
-        assertTrue(pageOf(state.menu, state.config, testApps)!!.choices.any { it.label == "* nord" })
+        assertTrue(pageOf(state.menu, state.config, testApps)!!.choices.any { it.label == "nord" && it.selected })
     }
 
     @Test fun unknownStoredThemeFallsBack() = assertEquals(defaultThemeName, themeOf(Config(theme = "gone")).name)

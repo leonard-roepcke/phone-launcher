@@ -7,9 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ControlsTest {
-    @Test fun stepIsClamped() = assertEquals(100, targetPercent(ControlAction.Step(Level.Volume, 10), 95))
-
-    @Test fun stepUnknownStaysUnknown() = assertNull(targetPercent(ControlAction.Step(Level.Volume, 10), null))
+    @Test fun sliderSnapsAndIsClamped() = assertEquals(listOf(0, 45, 100), listOf(-0.2f, 0.46f, 1.4f).map(::percentAt))
 
     @Test fun flipWithoutValueInverts() {
         assertTrue(targetSwitch(ControlAction.Flip(Switch.Torch, null), false))
@@ -17,14 +15,9 @@ class ControlsTest {
         assertTrue(targetSwitch(ControlAction.Flip(Switch.Torch, null), null))
     }
 
-    @Test fun meterDrawsBar() = assertEquals("████░░░░░░  40%", meter(40))
-
-    @Test fun meterUnknown() = assertEquals("n/a", meter(null))
-
-    @Test fun switchBoxes() {
-        assertEquals("[x] bluetooth", switchLine(Switch.Bluetooth, true))
-        assertEquals("[ ] torch", switchLine(Switch.Torch, false))
-        assertEquals("[-] dnd", switchLine(Switch.Dnd, null))
+    @Test fun unknownValuesAreNotAvailable() {
+        assertEquals("n/a", stateText(null))
+        assertEquals("n/a", percentText(null))
     }
 
     @Test fun barButtonFlipsTheSwitch() =
@@ -43,9 +36,7 @@ class ControlsTest {
     }
 
     @Test fun tapInPanelRunsControl() {
-        val action = ControlAction.Step(Level.Brightness, levelStep)
+        val action = ControlAction.Set(Level.Brightness, 40)
         assertEquals(Effect.Control(action), reduce(State(), Event.ControlTapped(action)).effect)
     }
-
-    @Test fun hotspotBox() = assertEquals("[-] hotspot", switchLine(Switch.Hotspot, null))
 }

@@ -102,6 +102,11 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.11: categories are ordinary folders stored as paths (`media/music`). The eight built-in ones are seeded once (`folders-v2` row in config.tsv) and can be renamed, moved and deleted. An app without a placement goes to the folder named like its guessed category if it exists, else to `main`. `main` is virtual: always there, no subfolders. Deleting a folder moves its apps and subfolders up one level.
 - v0.11: folder names are tapped from suggestions or spelled on a letter pad inside the naming menu, the only place where letters are needed.
 - v0.11: `hide`/`unhide` are gone; old `shown` and `alias` rows are ignored.
+- v0.12: drag and drop. One gesture handler at the root (`ui/Drag.kt`) hit-tests registered sources and targets; what a drop means is pure (`dropStep` in `core/Drag.kt`) and returns the same `Step`s as the buttons. While something is dragged, the menu shows every folder as a target, so any app reaches any folder in one drag. Holding without moving does nothing.
+- v0.12: the dock sits directly above the command bar so it never moves while dragging. Dropping an app into the automatic dock pins the whole visible dock.
+- v0.12: `sort apps` shows each app once; reviewed apps are `sorted` rows in config.tsv, so new installs show up again. Apps in `main` come first.
+- v0.12: undo restores folders, placement, pins and sorting, never launches or the theme. It lives in memory only (200 steps).
+- v0.12: UI text uses Outfit (the Moss & Night font, bundled from website-style-library v2.0.0); the log and paths stay monospace.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.
 - Release signing key lives outside the repo at `~/.android/keystores/phone-launcher.jks` (+ `.env` with passwords) and as GitHub secrets. Losing it means users must uninstall before updating.
 

@@ -18,9 +18,7 @@ import android.provider.Settings
 import io.github.leonardroepcke.launcher.core.ControlAction
 import io.github.leonardroepcke.launcher.core.Controls
 import io.github.leonardroepcke.launcher.core.Level
-import io.github.leonardroepcke.launcher.core.LevelAction
 import io.github.leonardroepcke.launcher.core.Switch
-import io.github.leonardroepcke.launcher.core.targetPercent
 import io.github.leonardroepcke.launcher.core.targetSwitch
 
 private const val maxBrightness = 255
@@ -70,10 +68,7 @@ private fun readLevel(context: Context, level: Level): Int? = when (level) {
 
 fun applyControl(context: Context, action: ControlAction): String = when (action) {
     is ControlAction.Flip -> flip(context, action)
-    is LevelAction -> {
-        val percent = targetPercent(action, readLevel(context, action.level))
-        if (percent == null) "${action.level.label}: n/a" else setLevel(context, action.level, percent)
-    }
+    is ControlAction.Set -> setLevel(context, action.level, action.percent)
 }
 
 private fun flip(context: Context, action: ControlAction.Flip): String {

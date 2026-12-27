@@ -33,9 +33,9 @@ fun withUniqueNames(apps: List<App>): List<App> {
 
 fun appCount(count: Int): String = if (count == 1) "1 app" else "$count apps"
 
-fun topApps(apps: List<App>, config: Config): List<App> {
+fun topApps(apps: List<App>, config: Config, count: Int = topAppCount): List<App> {
     val ranked = apps.sortedWith(compareBy({ -launchesOf(config, it) }, { it.name }))
-    return sortedByName(ranked.take(topAppCount))
+    return sortedByName(ranked.take(count))
 }
 
 fun launchesOf(config: Config, app: App): Int = config.launches[app.key] ?: 0

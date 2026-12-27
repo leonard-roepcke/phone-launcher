@@ -1,15 +1,22 @@
 package io.github.leonardroepcke.launcher.core
 
+const val gridApps = 8
+
 data class Listing(val folders: List<String>, val apps: List<App>, val remaining: Int)
 
 fun listingOf(menu: Menu.Browse, config: Config, apps: List<App>): Listing {
     val folders = filledSubfolders(config, apps, menu.folder)
     val inside = appsIn(config, apps, menu.folder)
-    val shown = if (menu.expanded || menu.goal != Goal.Open) inside else topApps(inside, config)
+    val everything = menu.expanded || menu.goal != Goal.Open || inside.size <= gridApps
+    val shown = if (everything) inside else topApps(inside, config, gridApps - 1)
     return Listing(folders, shown, inside.size - shown.size)
 }
 
-fun browseTitle(menu: Menu.Browse): String = "${menu.goal.title} ${folderLabel(menu.folder)}"
+fun crumbs(folder: String): List<String> =
+    generateSequence(folder) { path -> if (path == topLevel) null else parentOf(path) }.toList().asReversed()
+
+fun appsUnder(config: Config, apps: List<App>, folder: String): List<App> =
+    sortedByName(apps.filter { isInside(folderOf(config, it), folder) })
 
 fun appStep(menu: Menu.Browse, app: App, config: Config): Step = when (menu.goal) {
     Goal.Open -> Step.Launch(app)

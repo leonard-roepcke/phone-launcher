@@ -111,12 +111,38 @@ home
 tap_bar ctl
 check "ctl opens the control center" wait_for 'resource-id="control-panel"'
 shot 03-control-center
-tap_id ctl-vol-up
+tap_id ctl-vol
 check "control center changes the volume" wait_for 'text="vol: '
 home
 sleep 1
 look
 check "home closes the control center" not has 'resource-id="control-panel"'
+
+hold_and_drop() {
+    "$adb" shell input motionevent DOWN $1
+    sleep 1
+    "$adb" shell input motionevent MOVE 540 900
+    local target
+    look
+    target="$(center resource-id "$2")"
+    "$adb" shell input motionevent MOVE $target
+    sleep 0.5
+    "$adb" shell input motionevent UP $target
+}
+tap_bar open
+tap_id choice-tools/
+wait_for 'resource-id="app-contacts"'
+hold_and_drop "$(center resource-id app-contacts)" drop-social/
+check "dragging an app onto a folder moves it" wait_for 'text="~ $ mv contacts social/"'
+tap_id undo
+check "undo takes the move back" wait_for 'resource-id="app-contacts"'
+home
+tap_bar mv
+tap_id "choice-sort apps"
+check "sort mode shows an app" wait_for 'resource-id="sort-card"'
+tap_id drop-games/
+check "sorting an app offers undo" wait_for 'resource-id="sort-undo"'
+home
 
 tap_bar mv
 tap_id "choice-new dir"

@@ -27,6 +27,6 @@ fun eraseStep(menu: Menu.Naming): Step = Step.Go(menu.copy(text = menu.text.drop
 
 private fun namedStep(menu: Menu.Naming, name: String): Step {
     val path = childPath(menu.parent, name)
-    val command = if (menu.renamed == null) Command.MakeFolder(path) else Command.MoveFolder(menu.renamed, path)
-    return Step.Run(command, next = actionsMenu)
+    val command = if (menu.renamed == null) Command.MakeFolder(path, menu.carried) else Command.MoveFolder(menu.renamed, path)
+    return Step.Run(command, next = menu.origin?.let(::afterFiling) ?: actionsMenu)
 }

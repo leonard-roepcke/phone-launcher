@@ -22,13 +22,13 @@ private const val suggestionColumns = 3
 @Composable
 fun NamingPanel(menu: Menu.Naming, config: Config, onStep: (Step) -> Unit, onBack: () -> Unit) {
     val confirm = confirmNameStep(menu, config)
-    MenuFrame(namingTitle(menu), onBack) {
+    MenuFrame(header = { PanelHeader(namingTitle(menu), onBack) }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             nameSuggestions(menu, config).chunked(suggestionColumns).forEach { ChoiceRow(it, suggestionColumns, onStep) }
             letterRows.forEach { letters -> LetterRow(letters) { onStep(letterStep(menu, it)) } }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton("⌫", "name-erase", primary = false) { onStep(eraseStep(menu)) }
-                TextButton("ok", "name-ok", primary = confirm != null) { confirm?.let(onStep) }
+                TextButton("⌫", "name-erase") { onStep(eraseStep(menu)) }
+                TextButton("ok", "name-ok", if (confirm == null) Emphasis.Plain else Emphasis.Primary) { confirm?.let(onStep) }
             }
         }
     }
@@ -37,6 +37,6 @@ fun NamingPanel(menu: Menu.Naming, config: Config, onStep: (Step) -> Unit, onBac
 @Composable
 private fun LetterRow(letters: String, onLetter: (Char) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        letters.forEach { letter -> TextButton("$letter", "letter-$letter", primary = false) { onLetter(letter) } }
+        letters.forEach { letter -> TextButton("$letter", "letter-$letter") { onLetter(letter) } }
     }
 }

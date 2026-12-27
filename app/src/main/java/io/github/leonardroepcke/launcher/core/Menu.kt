@@ -30,8 +30,15 @@ sealed interface Menu {
         val selected: Set<String> = emptySet(),
     ) : Menu
     data class PickFolder(val use: FolderUse) : Menu
-    data class ConfirmDelete(val folder: String) : Menu
-    data class Naming(val parent: String, val renamed: String? = null, val text: String = "") : Menu
+    data class ConfirmDelete(val folder: String, val origin: Menu? = null) : Menu
+    data class Naming(
+        val parent: String,
+        val renamed: String? = null,
+        val text: String = "",
+        val carried: List<App> = emptyList(),
+        val origin: Menu? = null,
+    ) : Menu
+    data class Sort(val done: Int = 0) : Menu
     data class PickLimit(val origin: Browse, val app: App) : Menu
     data class PickBlock(val origin: Browse, val app: App) : Menu
     data class Contacts(val names: List<String>, val initial: String? = null) : Menu
@@ -44,7 +51,7 @@ sealed interface Step {
     data class Run(val command: Command, val next: Menu = Menu.Closed) : Step
 }
 
-data class Choice(val label: String, val step: Step)
+data class Choice(val label: String, val step: Step, val selected: Boolean = false)
 
 data class Page(val title: String, val choices: List<Choice>, val columns: Int = 3)
 
@@ -71,8 +78,9 @@ fun menuBack(menu: Menu): Menu = when (menu) {
     is Menu.Topics -> if (menu.topic == Topic.Actions || menu.topic == Topic.More) Menu.Closed else moreMenu
     is Menu.Browse -> if (menu.folder == topLevel) browseOrigin(menu.goal) else enter(menu, parentOf(menu.folder))
     is Menu.PickFolder -> folderPickOrigin(menu.use)
-    is Menu.ConfirmDelete -> Menu.PickFolder(FolderUse.Delete)
-    is Menu.Naming -> Menu.PickFolder(if (menu.renamed == null) FolderUse.NewIn else FolderUse.Rename)
+    is Menu.Sort -> Menu.Closed
+    is Menu.ConfirmDelete -> menu.origin ?: Menu.PickFolder(FolderUse.Delete)
+    is Menu.Naming -> menu.origin ?: Menu.PickFolder(if (menu.renamed == null) FolderUse.NewIn else FolderUse.Rename)
     is Menu.PickLimit -> menu.origin
     is Menu.PickBlock -> menu.origin
     is Menu.Contacts -> if (menu.initial == null) moreMenu else menu.copy(initial = null)
@@ -92,8 +100,12 @@ private fun folderPickOrigin(use: FolderUse): Menu = when (use) {
     else -> actionsMenu
 }
 
-fun menuRoot(menu: Menu): Menu =
-    generateSequence(menu) { current -> menuBack(current).takeIf { it != Menu.Closed } }.last()
+private fun menuPath(menu: Menu): Sequence<Menu> =
+    generateSequence(menu) { current -> menuBack(current).takeIf { it != Menu.Closed } }
+
+fun menuRoot(menu: Menu): Menu = menuPath(menu).last()
+
+fun menuDepth(menu: Menu): Int = if (menu == Menu.Closed) 0 else menuPath(menu).count()
 
 fun menuToggled(current: Menu, target: Menu): Menu = if (menuRoot(current) == target) Menu.Closed else target
 

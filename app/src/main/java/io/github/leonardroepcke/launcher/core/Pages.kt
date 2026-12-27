@@ -6,10 +6,10 @@ private val blockLengths = listOf("30m", "1h", "2h", "4h", "8h")
 private const val initialColumns = 6
 
 fun pageOf(menu: Menu, config: Config, apps: List<App>): Page? = when (menu) {
-    Menu.Closed, is Menu.Browse, is Menu.Naming -> null
+    Menu.Closed, is Menu.Browse, is Menu.Naming, is Menu.Sort -> null
     is Menu.Topics -> topicPage(menu.topic, config)
     is Menu.PickFolder -> folderPage(menu.use, config, apps)
-    is Menu.ConfirmDelete -> confirmPage(menu.folder)
+    is Menu.ConfirmDelete -> confirmPage(menu)
     is Menu.PickLimit -> fallowPage("limit ${menu.app.name}", limitMinutes)
     is Menu.PickBlock -> fallowPage("block ${menu.app.name}", blockLengths)
     is Menu.Contacts -> contactsPage(menu)
@@ -20,7 +20,7 @@ private fun fallow(label: String, line: String): Choice = Choice(label, Step.Run
 private fun fallowPage(line: String, values: List<String>): Page = Page(line, values.map { fallow(it, "$line $it") })
 
 private fun topicPage(topic: Topic, config: Config): Page = when (topic) {
-    Topic.Actions -> Page("mv", actionChoices)
+    Topic.Actions -> Page("mv", actionChoices, columns = 2)
     Topic.More -> Page("more", moreChoices)
     Topic.Themes -> themesPage(config)
     Topic.Usage -> Page(
@@ -32,6 +32,8 @@ private fun topicPage(topic: Topic, config: Config): Page = when (topic) {
 }
 
 private val actionChoices: List<Choice> = listOf(
+    Choice("sort apps", Step.Go(Menu.Sort())),
+    Choice("undo", Step.Run(Command.Undo, next = actionsMenu)),
     Choice("move app", Step.Go(Menu.Browse(Goal.Move))),
     Choice("pin app", Step.Go(Menu.Browse(Goal.Pin))),
     Choice("new dir", Step.Go(Menu.PickFolder(FolderUse.NewIn))),
@@ -55,7 +57,7 @@ private val moreChoices: List<Choice> = listOf(
 private fun themesPage(config: Config): Page {
     val current = themeOf(config).name
     val choices = themeNames.map { name ->
-        Choice(if (name == current) "* $name" else name, Step.Run(Command.Theme(name), next = Menu.Topics(Topic.Themes)))
+        Choice(name, Step.Run(Command.Theme(name), next = Menu.Topics(Topic.Themes)), selected = name == current)
     }
     return Page("theme", choices, columns = 1)
 }
@@ -77,7 +79,7 @@ private fun folderPage(use: FolderUse, config: Config, apps: List<App>): Page {
 private fun folderRows(title: String, folders: List<String>, step: (String) -> Step): Page =
     Page(title, folders.map { Choice(folderLabel(it), step(it)) }, columns = 2)
 
-private fun parentsFor(source: String, config: Config): List<String> =
+fun parentsFor(source: String, config: Config): List<String> =
     (listOf(topLevel) + sortedFolders(config))
         .filterNot { it != topLevel && isInside(it, source) }
         .filterNot { childPath(it, leafOf(source)) in config.folders }
@@ -90,11 +92,11 @@ private fun appTargetPage(origin: Menu.Browse, config: Config, apps: List<App>):
     }
 }
 
-private fun confirmPage(folder: String): Page = Page(
-    "delete ${folderLabel(folder)} (apps go to ${folderLabel(heirOf(folder))})",
+private fun confirmPage(menu: Menu.ConfirmDelete): Page = Page(
+    "delete ${folderLabel(menu.folder)} (apps go to ${folderLabel(heirOf(menu.folder))})",
     listOf(
-        Choice("delete", Step.Run(Command.RemoveFolder(folder), next = actionsMenu)),
-        Choice("cancel", Step.Go(Menu.PickFolder(FolderUse.Delete))),
+        Choice("delete", Step.Run(Command.RemoveFolder(menu.folder), next = menu.origin ?: actionsMenu)),
+        Choice("cancel", Step.Go(menuBack(menu))),
     ),
     columns = 2,
 )

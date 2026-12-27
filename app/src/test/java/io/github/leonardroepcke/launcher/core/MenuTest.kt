@@ -41,10 +41,11 @@ class MenuTest {
     @Test fun openHidesEmptyFolders() =
         assertEquals(listOf("media", "social", "travel", "main"), listingOf(Menu.Browse(Goal.Open), Config(), testApps).folders)
 
-    @Test fun openShowsFiveAppsThenAll() {
-        val games = ('a'..'g').map { App("Game $it", "games.$it", "Main", category = "games") }
+    @Test fun openShowsTwoRowsThenAll() {
+        val games = ('a'..'j').map { App("Game $it", "games.$it", "Main", category = "games") }
         val menu = Menu.Browse(Goal.Open, "games")
-        assertEquals(2, listingOf(menu, Config(), games).remaining)
+        assertEquals(3, listingOf(menu, Config(), games).remaining)
+        assertEquals(0, listingOf(menu, Config(), games.take(gridApps)).remaining)
         assertEquals(games, listingOf(menu.copy(expanded = true), Config(), games).apps)
         assertEquals(games, listingOf(menu.copy(goal = Goal.Move), Config(), games).apps)
     }

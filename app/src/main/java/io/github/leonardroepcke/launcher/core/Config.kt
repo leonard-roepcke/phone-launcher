@@ -6,6 +6,7 @@ data class Config(
     val pinned: List<String> = emptyList(),
     val theme: String = defaultThemeName,
     val launches: Map<String, Int> = emptyMap(),
+    val sorted: Set<String> = emptySet(),
 )
 
 private const val separator = "\t"
@@ -18,7 +19,8 @@ fun encodeConfig(config: Config): String {
     val pinned = config.pinned.map { "pin$separator$it" }
     val theme = listOf("$themeRow$separator${config.theme}")
     val launches = config.launches.toSortedMap().map { (key, count) -> "launches$separator$key$separator$count" }
-    return (listOf(nestedFoldersRow) + folders + placement + pinned + theme + launches).joinToString("\n")
+    val sorted = config.sorted.sorted().map { "sorted$separator$it" }
+    return (listOf(nestedFoldersRow) + folders + placement + pinned + theme + launches + sorted).joinToString("\n")
 }
 
 fun decodeConfig(text: String): Config {
@@ -31,5 +33,6 @@ fun decodeConfig(text: String): Config {
     val launches = rows.filter { it.size == 3 && it[0] == "launches" }
         .mapNotNull { row -> row[2].toIntOrNull()?.let { row[1] to it } }
         .toMap()
-    return Config(folders, placement, pinned, theme, launches)
+    val sorted = rows.filter { it.size == 2 && it[0] == "sorted" }.map { it[1] }.toSet()
+    return Config(folders, placement, pinned, theme, launches, sorted)
 }

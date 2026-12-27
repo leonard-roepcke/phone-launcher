@@ -42,6 +42,10 @@ Not changed, on purpose:
 
 Typing is gone, so row 5 (Enter) and every "keypress" above now means a button tap.
 
+## v0.12
+
+The dragged icon follows the finger in the placement phase, and fills, scales and progress bars animate in the draw phase, so dragging doesn't recompose the lists. Frames are only requested while something is dragged or animating; an idle home screen still does no work. Icons are cached at 72 dp instead of 40 dp because the sort card shows them large.
+
 ## Measuring (release APK, real phone)
 
 ```bash
