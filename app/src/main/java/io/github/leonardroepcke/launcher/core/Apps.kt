@@ -10,8 +10,6 @@ data class App(
     val key: String = "$packageName/$activityName"
 }
 
-const val topAppCount = 5
-
 private val whitespace = Regex("\\s+")
 
 fun commandName(label: String): String =
@@ -33,7 +31,7 @@ fun withUniqueNames(apps: List<App>): List<App> {
 
 fun appCount(count: Int): String = if (count == 1) "1 app" else "$count apps"
 
-fun topApps(apps: List<App>, config: Config, count: Int = topAppCount): List<App> {
+fun topApps(apps: List<App>, config: Config, count: Int): List<App> {
     val ranked = apps.sortedWith(compareBy({ -launchesOf(config, it) }, { it.name }))
     return sortedByName(ranked.take(count))
 }
@@ -43,10 +41,7 @@ fun launchesOf(config: Config, app: App): Int = config.launches[app.key] ?: 0
 fun countLaunch(config: Config, app: App): Config =
     config.copy(launches = config.launches + (app.key to launchesOf(config, app) + 1))
 
-fun pinnedApps(config: Config, apps: List<App>): List<App> {
+fun dockApps(config: Config, apps: List<App>): List<App> {
     val byKey = apps.associateBy { it.key }
     return config.pinned.mapNotNull { byKey[it] }
 }
-
-fun dockApps(config: Config, apps: List<App>): List<App> =
-    pinnedApps(config, apps).ifEmpty { topApps(apps.filter { launchesOf(config, it) > 0 }, config) }

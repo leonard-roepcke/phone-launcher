@@ -43,18 +43,12 @@ class AppsTest {
     }
 
     @Test fun mostLaunchedAppsMakeTheTopFive() {
-        assertEquals(games.take(topAppCount), topApps(games, Config()))
-        assertTrue(games.last() in topApps(games, Config(launches = mapOf(games.last().key to 2))))
-    }
-
-    @Test fun dockFallsBackToMostLaunched() {
-        assertEquals(emptyList<App>(), dockApps(Config(), testApps))
-        assertEquals(listOf(signal), dockApps(countLaunch(Config(), signal), testApps))
-        assertEquals(listOf(maps), dockApps(countLaunch(Config(pinned = listOf(maps.key)), signal), testApps))
+        assertEquals(games.take(5), topApps(games, Config(), 5))
+        assertTrue(games.last() in topApps(games, Config(launches = mapOf(games.last().key to 2)), 5))
     }
 
     @Test fun pinnedAppsKeepPinOrderAndSkipUninstalled() {
         val config = Config(pinned = listOf(maps.key, "gone/app", spotify.key))
-        assertEquals(listOf(maps, spotify), pinnedApps(config, testApps))
+        assertEquals(listOf(maps, spotify), dockApps(config, testApps))
     }
 }

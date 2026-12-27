@@ -1,5 +1,7 @@
 package io.github.leonardroepcke.launcher.core
 
+const val dockEnd = Int.MAX_VALUE
+
 sealed interface DragItem {
     data class Apps(val apps: List<App>, val fromDock: Boolean = false) : DragItem
     data class Folder(val path: String) : DragItem
@@ -30,19 +32,26 @@ fun dropFolders(item: DragItem, config: Config): List<String> = when (item) {
     is DragItem.Folder -> parentsFor(item.path, config)
 }
 
-fun dropStep(item: DragItem, target: DropTarget, menu: Menu, config: Config): Step? = when (item) {
-    is DragItem.Apps -> dropApps(item, target, menu, config)
+fun dropStep(item: DragItem, target: DropTarget, menu: Menu, config: Config, apps: List<App>): Step? = when (item) {
+    is DragItem.Apps -> dropApps(item, target, menu, config, apps)
     is DragItem.Folder -> dropFolder(item.path, target, menu)
 }
 
-private fun dropApps(item: DragItem.Apps, target: DropTarget, menu: Menu, config: Config): Step? = when (target) {
+private fun dropApps(item: DragItem.Apps, target: DropTarget, menu: Menu, config: Config, apps: List<App>): Step? = when (target) {
     is DropTarget.Into -> fileApps(item.apps, target.folder, menu, config)
-    is DropTarget.DockSlot -> item.apps.singleOrNull()?.let { Step.Run(Command.Pin(it, target.index), next = menu) }
+    is DropTarget.DockSlot -> item.apps.singleOrNull()?.let { dockStep(it, target.index, menu, dockApps(config, apps)) }
     DropTarget.NewFolder -> Step.Go(Menu.Naming(topLevel, carried = item.apps, origin = menu))
     DropTarget.OffDock -> item.apps.singleOrNull()
         ?.takeIf { item.fromDock && it.key in config.pinned }
         ?.let { Step.Run(Command.Unpin(it), next = menu) }
     DropTarget.Rename, DropTarget.Delete -> null
+}
+
+private fun dockStep(app: App, slot: Int, menu: Menu, dock: List<App>): Step? {
+    val sorting = menu as? Menu.Sort
+    if (app in dock && slot == dockEnd) return sorting?.let { keepStep(it, app) }
+    if (app !in dock && dock.size >= maxPinned) return null
+    return Step.Run(Command.Pin(app, slot, filed = sorting != null), next = afterFiling(menu))
 }
 
 private fun fileApps(apps: List<App>, folder: String, menu: Menu, config: Config): Step? {

@@ -6,6 +6,7 @@ data class Line(val text: String, val kind: LineKind)
 
 sealed interface Effect {
     data class Launch(val app: App) : Effect
+    data class Uninstall(val app: App) : Effect
     data object RequestHome : Effect
     data object OpenNoticeAccess : Effect
     data object LoadContacts : Effect
@@ -82,6 +83,7 @@ private fun run(state: State, command: Command, apps: List<App>): State {
         Command.Undo -> undo(echoed)
         Command.Contacts -> echoed.copy(effect = Effect.LoadContacts)
         is Command.Flip -> echoed.copy(effect = Effect.Control(ControlAction.Flip(command.switch, null)))
+        is Command.Uninstall -> echoed.copy(effect = Effect.Uninstall(command.app))
         is Command.Call -> echoed.copy(effect = Effect.Call(command.name))
         is Command.Fallow -> echoed.copy(effect = Effect.AskFallow(command.line))
         else -> {

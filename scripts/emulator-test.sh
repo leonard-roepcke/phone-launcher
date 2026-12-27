@@ -102,11 +102,8 @@ tap_id choice-tools/
 tap_id app-settings
 check "third tap launches the app" in_front com.android.settings
 home
-check "launched app appears in the dock" wait_for 'resource-id="pin-settings"'
+check "a launch does not fill the dock" not has 'resource-id="pin-settings"'
 check "menu is closed after a launch" not has 'resource-id="menu"'
-tap_id pin-settings
-check "dock launches with one tap" in_front com.android.settings
-home
 
 tap_bar ctl
 check "ctl opens the control center" wait_for 'resource-id="control-panel"'
@@ -136,6 +133,10 @@ hold_and_drop "$(center resource-id app-contacts)" drop-social/
 check "dragging an app onto a folder moves it" wait_for 'text="~ $ mv contacts social/"'
 tap_id undo
 check "undo takes the move back" wait_for 'resource-id="app-contacts"'
+hold_and_drop "$(center resource-id app-settings)" drop-dock/
+check "dropping on dock/ pins the app" wait_for 'resource-id="pin-settings"'
+tap_id pin-settings
+check "dock launches with one tap" in_front com.android.settings
 home
 tap_bar mv
 tap_id "choice-sort apps"

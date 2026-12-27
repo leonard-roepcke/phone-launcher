@@ -38,7 +38,7 @@ sealed interface Menu {
         val carried: List<App> = emptyList(),
         val origin: Menu? = null,
     ) : Menu
-    data class Sort(val done: Int = 0) : Menu
+    data class Sort(val done: Int = 0, val removing: Boolean = false) : Menu
     data class PickLimit(val origin: Browse, val app: App) : Menu
     data class PickBlock(val origin: Browse, val app: App) : Menu
     data class Contacts(val names: List<String>, val initial: String? = null) : Menu
@@ -78,7 +78,7 @@ fun menuBack(menu: Menu): Menu = when (menu) {
     is Menu.Topics -> if (menu.topic == Topic.Actions || menu.topic == Topic.More) Menu.Closed else moreMenu
     is Menu.Browse -> if (menu.folder == topLevel) browseOrigin(menu.goal) else enter(menu, parentOf(menu.folder))
     is Menu.PickFolder -> folderPickOrigin(menu.use)
-    is Menu.Sort -> Menu.Closed
+    is Menu.Sort -> if (menu.removing) menu.copy(removing = false) else Menu.Closed
     is Menu.ConfirmDelete -> menu.origin ?: Menu.PickFolder(FolderUse.Delete)
     is Menu.Naming -> menu.origin ?: Menu.PickFolder(if (menu.renamed == null) FolderUse.NewIn else FolderUse.Rename)
     is Menu.PickLimit -> menu.origin

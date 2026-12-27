@@ -40,6 +40,8 @@ import io.github.leonardroepcke.launcher.core.dropStep
 import io.github.leonardroepcke.launcher.core.folderLabel
 import io.github.leonardroepcke.launcher.core.folderOf
 import io.github.leonardroepcke.launcher.core.keepStep
+import io.github.leonardroepcke.launcher.core.removeFolderStep
+import io.github.leonardroepcke.launcher.core.removingStep
 import io.github.leonardroepcke.launcher.core.undoStep
 import io.github.leonardroepcke.launcher.core.unsortedApps
 
@@ -56,22 +58,49 @@ internal fun SortScreen(
     val current = waiting.firstOrNull()
     Column(modifier = Modifier.fillMaxSize().testTag("sort"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SortHeader(apps.size - waiting.size, apps.size, onBack)
-        if (current == null) {
-            AllSorted(Modifier.weight(1f))
-        } else {
-            Sorting(menu, current, config, apps, icons, onStep)
+        when {
+            menu.removing -> Removing(menu, config, apps, onStep)
+            current == null -> AllSorted(Modifier.weight(1f))
+            else -> Sorting(menu, current, config, apps, icons, onStep)
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            undoStep(menu)?.let { TextButton("undo", "sort-undo") { onStep(it) } }
-            if (current == null) {
-                TextButton("start over", "sort-again") { onStep(Step.Run(Command.SortAgain, next = Menu.Sort())) }
-                TextButton("done", "sort-done", Emphasis.Primary, onTap = onBack)
-            } else {
-                val label = "keep in ${folderLabel(folderOf(config, current))}"
-                TextButton(label, "sort-keep", Emphasis.Primary, weight = 2f) { onStep(keepStep(menu, current)) }
-            }
+        if (!menu.removing) SortTools(menu, current, onStep)
+        SortFooter(menu, current, config, onStep, onBack)
+    }
+}
+
+@Composable
+private fun SortTools(menu: Menu.Sort, current: App?, onStep: (Step) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton("remove folders", "sort-remove") { onStep(removingStep(menu)) }
+        if (current == null) return@Row
+        TextButton("uninstall app", "sort-uninstall", Emphasis.Danger) {
+            onStep(Step.Run(Command.Uninstall(current), next = menu))
         }
     }
+}
+
+@Composable
+private fun SortFooter(menu: Menu.Sort, current: App?, config: Config, onStep: (Step) -> Unit, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        undoStep(menu)?.let { TextButton("undo", "sort-undo") { onStep(it) } }
+        if (menu.removing) {
+            TextButton("back to sorting", "sort-remove-done", Emphasis.Primary, weight = 2f) { onStep(removingStep(menu)) }
+            return@Row
+        }
+        if (current == null) {
+            TextButton("start over", "sort-again") { onStep(Step.Run(Command.SortAgain, next = Menu.Sort())) }
+            TextButton("done", "sort-done", Emphasis.Primary, onTap = onBack)
+            return@Row
+        }
+        val label = "keep in ${folderLabel(folderOf(config, current))}"
+        TextButton(label, "sort-keep", Emphasis.Primary, weight = 2f) { onStep(keepStep(menu, current)) }
+    }
+}
+
+@Composable
+private fun ColumnScope.Removing(menu: Menu.Sort, config: Config, apps: List<App>, onStep: (Step) -> Unit) {
+    BasicText("tap a folder to delete it, its apps move up one level", style = captionStyle)
+    RemoveGrid(config, apps, Modifier.weight(1f)) { folder -> onStep(removeFolderStep(menu, folder)) }
 }
 
 @Composable
@@ -119,7 +148,7 @@ private fun ColumnScope.Sorting(
         label = "card",
     ) { app -> SortCard(app, folderOf(config, app), icons[app.key]) }
     DropGrid(item, config, apps, Modifier.weight(1f)) { target ->
-        dropStep(item, target, menu, config)?.let(onStep)
+        dropStep(item, target, menu, config, apps)?.let(onStep)
     }
 }
 

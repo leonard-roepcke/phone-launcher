@@ -10,3 +10,7 @@ fun keepStep(menu: Menu.Sort, app: App): Step = Step.Run(Command.Keep(app), next
 
 fun undoStep(menu: Menu.Sort): Step? =
     if (menu.done == 0) null else Step.Run(Command.Undo, next = menu.copy(done = menu.done - 1))
+
+fun removingStep(menu: Menu.Sort): Step = Step.Go(menu.copy(removing = !menu.removing))
+
+fun removeFolderStep(menu: Menu.Sort, folder: String): Step = Step.Go(Menu.ConfirmDelete(folder, origin = menu))

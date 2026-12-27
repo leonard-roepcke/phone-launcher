@@ -12,9 +12,10 @@ sealed interface Command {
     data class Call(val name: String) : Command
     data class Fallow(val line: String) : Command
     data class Theme(val name: String) : Command
-    data class Pin(val app: App, val slot: Int? = null) : Command
+    data class Pin(val app: App, val slot: Int = dockEnd, val filed: Boolean = false) : Command
     data class Unpin(val app: App) : Command
     data class MoveApps(val apps: List<App>, val folder: String) : Command
+    data class Uninstall(val app: App) : Command
     data class Keep(val app: App) : Command
     data class MakeFolder(val path: String, val apps: List<App> = emptyList()) : Command
     data class RemoveFolder(val path: String) : Command
@@ -36,6 +37,7 @@ fun commandLine(command: Command): String = when (command) {
     is Command.Pin -> "pin ${command.app.name}"
     is Command.Unpin -> "unpin ${command.app.name}"
     is Command.MoveApps -> moveLine(command.apps, command.folder)
+    is Command.Uninstall -> "uninstall ${command.app.name}"
     is Command.Keep -> "keep ${command.app.name}"
     is Command.MakeFolder -> makeLine(command)
     is Command.RemoveFolder -> "rmdir ${folderLabel(command.path)}"

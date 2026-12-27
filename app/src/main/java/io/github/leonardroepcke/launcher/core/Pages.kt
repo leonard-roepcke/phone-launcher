@@ -35,7 +35,7 @@ private val actionChoices: List<Choice> = listOf(
     Choice("sort apps", Step.Go(Menu.Sort())),
     Choice("undo", Step.Run(Command.Undo, next = actionsMenu)),
     Choice("move app", Step.Go(Menu.Browse(Goal.Move))),
-    Choice("pin app", Step.Go(Menu.Browse(Goal.Pin))),
+    Choice("dock apps", Step.Go(Menu.Browse(Goal.Pin))),
     Choice("new dir", Step.Go(Menu.PickFolder(FolderUse.NewIn))),
     Choice("move dir", Step.Go(Menu.PickFolder(FolderUse.Move))),
     Choice("rename dir", Step.Go(Menu.PickFolder(FolderUse.Rename))),
@@ -95,7 +95,7 @@ private fun appTargetPage(origin: Menu.Browse, config: Config, apps: List<App>):
 private fun confirmPage(menu: Menu.ConfirmDelete): Page = Page(
     "delete ${folderLabel(menu.folder)} (apps go to ${folderLabel(heirOf(menu.folder))})",
     listOf(
-        Choice("delete", Step.Run(Command.RemoveFolder(menu.folder), next = menu.origin ?: actionsMenu)),
+        Choice("delete", Step.Run(Command.RemoveFolder(menu.folder), next = menu.origin?.let(::afterFiling) ?: actionsMenu)),
         Choice("cancel", Step.Go(menuBack(menu))),
     ),
     columns = 2,

@@ -26,17 +26,13 @@ private fun filed(config: Config, apps: List<App>, folder: String): Config =
     markSorted(placeApps(config, apps, folder), apps)
 
 private fun pin(command: Command.Pin, apps: List<App>, config: Config): Outcome {
-    val pinned = pinnedKeys(command, apps, config)
-    if (pinned.size > maxPinned) return Outcome(listOf(error("pin: at most $maxPinned apps, unpin one first")), config)
-    return Outcome(emptyList(), config.copy(pinned = pinned))
-}
-
-private fun pinnedKeys(command: Command.Pin, apps: List<App>, config: Config): List<String> {
-    if (command.slot == null) return (config.pinned + command.app.key).distinct()
     val visible = dockApps(config, apps).map { it.key }
     val arranged = insertedAt(visible, command.app.key, command.slot)
-    if (arranged == visible) return config.pinned
-    return arranged + (config.pinned - visible.toSet() - command.app.key)
+    if (arranged.size > maxPinned) return Outcome(listOf(error("pin: at most $maxPinned apps, unpin one first")), config)
+    val missing = config.pinned - arranged.toSet()
+    val pinned = if (arranged == visible) config.pinned else (arranged + missing).take(maxPinned)
+    val placed = config.copy(pinned = pinned)
+    return Outcome(emptyList(), if (command.filed) markSorted(placed, listOf(command.app)) else placed)
 }
 
 private fun remove(path: String, apps: List<App>, config: Config): Outcome {

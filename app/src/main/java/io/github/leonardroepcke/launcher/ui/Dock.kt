@@ -39,7 +39,6 @@ internal const val liftedAlpha = 0.25f
 fun Dock(dock: List<App>, icons: Map<String, ImageBitmap?>, onTap: (App) -> Unit) {
     val drag = LocalDrag.current
     val dragged = drag.item as? DragItem.Apps
-    if (dock.isEmpty() && dragged == null) return
     val shown = dockPreview(dock, dragged, drag.hovered)
     val over = drag.hovered is DropTarget.DockSlot
     BoxWithConstraints(
@@ -55,7 +54,7 @@ fun Dock(dock: List<App>, icons: Map<String, ImageBitmap?>, onTap: (App) -> Unit
             .testTag("dock"),
     ) {
         if (shown.isEmpty()) {
-            BasicText("drop here to pin", style = captionStyle, modifier = Modifier.align(Alignment.Center))
+            BasicText(if (dragged == null) "your dock: hold an app and drop it here" else "drop here to pin", style = captionStyle, modifier = Modifier.align(Alignment.Center))
         }
         val slotWidth = maxWidth / shown.size.coerceAtLeast(1)
         shown.forEachIndexed { index, app ->

@@ -42,6 +42,7 @@ import io.github.leonardroepcke.launcher.android.saveConfig
 import io.github.leonardroepcke.launcher.android.saveSession
 import io.github.leonardroepcke.launcher.android.takeHomeRequestPending
 import io.github.leonardroepcke.launcher.android.toNotice
+import io.github.leonardroepcke.launcher.android.uninstallApp
 import io.github.leonardroepcke.launcher.core.App
 import io.github.leonardroepcke.launcher.core.ControlAction
 import io.github.leonardroepcke.launcher.core.Effect
@@ -199,8 +200,13 @@ class MainActivity : ComponentActivity() {
             Effect.LoadContacts -> showContacts()
             Effect.OpenNoticeAccess -> startActivity(noticeAccessIntent())
             is Effect.AskFallow -> forwardToFallow(effect)
+            is Effect.Uninstall -> uninstall(effect.app)
             Effect.RequestHome -> requestHome()
         }
+    }
+
+    private fun uninstall(app: App) {
+        if (!uninstallApp(this, app)) dispatch(Event.LaunchFinished(app, succeeded = false))
     }
 
     private fun control(action: ControlAction) {

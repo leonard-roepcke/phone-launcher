@@ -67,10 +67,10 @@ fun TerminalScreen(state: State, menu: AppMenu, apps: List<App>, onEvent: (Event
     }
     val onStep: (Step) -> Unit = { step -> onTap(Event.StepTapped(step, apps)) }
     SideEffect {
-        drag.accepts = { item, target -> dropStep(item, target, state.menu, state.config) != null }
+        drag.accepts = { item, target -> dropStep(item, target, state.menu, state.config, apps) != null }
         drag.onPickup = { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
         drag.onHover = { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
-        drag.onDrop = { item, target -> dropStep(item, target, state.menu, state.config)?.let(onStep) }
+        drag.onDrop = { item, target -> dropStep(item, target, state.menu, state.config, apps)?.let(onStep) }
     }
     CompositionLocalProvider(LocalDrag provides drag) {
         Box(Modifier.fillMaxSize().background(background).semantics { testTagsAsResourceId = true }.dragRoot(drag)) {

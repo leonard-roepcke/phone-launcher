@@ -115,7 +115,7 @@ class MenuTest {
     }
 
     @Test fun pinTogglesAndStaysOpen() {
-        val picking = enterFolder(choose(tapBar(State(), "mv"), "pin app"), "media")
+        val picking = enterFolder(choose(tapBar(State(), "mv"), "dock apps"), "media")
         val pinned = tapApp(picking, spotify)
         assertEquals(listOf(spotify.key), pinned.config.pinned)
         assertEquals(picking.menu, pinned.menu)
@@ -123,8 +123,9 @@ class MenuTest {
     }
 
     @Test fun pinHasLimit() {
-        val full = State(config = Config(pinned = List(maxPinned) { "pkg/$it" }))
-        val state = ran(Command.Pin(signal), full)
+        val many = List(maxPinned) { App("Many $it", "many.$it", "Main") }
+        val full = State(config = Config(pinned = many.map { it.key }))
+        val state = reduce(full, Event.StepTapped(Step.Run(Command.Pin(signal)), testApps + many))
         assertEquals(full.config.pinned, state.config.pinned)
         assertEquals(LineKind.Error, state.history.last().kind)
     }

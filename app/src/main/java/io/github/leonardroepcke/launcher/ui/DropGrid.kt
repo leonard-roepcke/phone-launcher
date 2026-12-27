@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -41,11 +42,15 @@ import io.github.leonardroepcke.launcher.core.DragItem
 import io.github.leonardroepcke.launcher.core.DropTarget
 import io.github.leonardroepcke.launcher.core.appCount
 import io.github.leonardroepcke.launcher.core.appsIn
+import io.github.leonardroepcke.launcher.core.dockApps
+import io.github.leonardroepcke.launcher.core.dockEnd
 import io.github.leonardroepcke.launcher.core.dropFolders
 import io.github.leonardroepcke.launcher.core.folderLabel
 import io.github.leonardroepcke.launcher.core.folderOf
 import io.github.leonardroepcke.launcher.core.leafOf
+import io.github.leonardroepcke.launcher.core.maxPinned
 import io.github.leonardroepcke.launcher.core.parentOf
+import io.github.leonardroepcke.launcher.core.sortedFolders
 import io.github.leonardroepcke.launcher.core.topLevel
 
 private const val dropColumns = 3
@@ -68,6 +73,21 @@ internal fun DropGrid(item: DragItem, config: Config, apps: List<App>, modifier:
     }
 }
 
+@Composable
+internal fun RemoveGrid(config: Config, apps: List<App>, modifier: Modifier, onTap: (String) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(dropColumns),
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(sortedFolders(config)) { folder ->
+            val cell = DropCell(DropTarget.Into(folder), "× ${folderLabel(leafOf(folder))}", captionOf(folder, null, config, apps))
+            DropTile(cell, errorColor) { onTap(folder) }
+        }
+    }
+}
+
 private fun dropCells(item: DragItem, config: Config, apps: List<App>): List<DropCell> {
     val home = (item as? DragItem.Apps)?.apps?.map { folderOf(config, it) }?.distinct()?.singleOrNull()
     val folders = dropFolders(item, config).map { folder ->
@@ -80,7 +100,15 @@ private fun dropCells(item: DragItem, config: Config, apps: List<App>): List<Dro
             DropCell(DropTarget.Delete, "delete", "asks first"),
         )
     }
-    return folders + extras
+    return folders + dockCells(item, config, apps) + extras
+}
+
+private fun dockCells(item: DragItem, config: Config, apps: List<App>): List<DropCell> {
+    val app = (item as? DragItem.Apps)?.apps?.singleOrNull() ?: return emptyList()
+    val dock = dockApps(config, apps)
+    val pinned = app in dock
+    val caption = if (pinned) "is here now" else "${dock.size} of $maxPinned"
+    return listOf(DropCell(DropTarget.DockSlot(dockEnd), "dock/", caption, pinned))
 }
 
 private fun captionOf(folder: String, home: String?, config: Config, apps: List<App>): String = when {
@@ -91,7 +119,7 @@ private fun captionOf(folder: String, home: String?, config: Config, apps: List<
 }
 
 @Composable
-private fun DropTile(cell: DropCell, onTap: () -> Unit) {
+private fun DropTile(cell: DropCell, color: Color = keyTextColor, onTap: () -> Unit) {
     val hovered = LocalDrag.current.hovered == cell.target
     val fill by animateColorAsState(if (hovered) accentColor else background, tween(fastMillis), label = "drop")
     val scale = animateFloatAsState(if (hovered) hoverScale else 1f, tween(fastMillis), label = "hover")
@@ -113,7 +141,7 @@ private fun DropTile(cell: DropCell, onTap: () -> Unit) {
             .border(1.dp, border, controlShape)
             .padding(horizontal = 12.dp),
     ) {
-        val ink = if (hovered) background else keyTextColor
+        val ink = if (hovered) background else color
         BasicText(
             cell.label,
             style = uiStyle.copy(color = ink, fontWeight = FontWeight.SemiBold),

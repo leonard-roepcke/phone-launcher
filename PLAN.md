@@ -103,8 +103,10 @@ The `core/` package has no Android imports, so it can be tested with plain JVM u
 - v0.11: folder names are tapped from suggestions or spelled on a letter pad inside the naming menu, the only place where letters are needed.
 - v0.11: `hide`/`unhide` are gone; old `shown` and `alias` rows are ignored.
 - v0.12: drag and drop. One gesture handler at the root (`ui/Drag.kt`) hit-tests registered sources and targets; what a drop means is pure (`dropStep` in `core/Drag.kt`) and returns the same `Step`s as the buttons. While something is dragged, the menu shows every folder as a target, so any app reaches any folder in one drag. Holding without moving does nothing.
-- v0.12: the dock sits directly above the command bar so it never moves while dragging. Dropping an app into the automatic dock pins the whole visible dock.
+- v0.12: the dock sits directly above the command bar so it never moves while dragging.
 - v0.12: `sort apps` shows each app once; reviewed apps are `sorted` rows in config.tsv, so new installs show up again. Apps in `main` come first.
+- v0.13 (user choice): the dock only holds what the user puts there, no automatic most-launched apps. It acts as a `dock/` folder in sort mode and while dragging; docked apps also stay in their real folder.
+- v0.13: sort mode can uninstall the shown app (`ACTION_DELETE`, preinstalled apps open their app info instead) and delete folders (`Menu.Sort.removing`). Folder deletion is undoable, uninstalling is not.
 - v0.12: undo restores folders, placement, pins and sorting, never launches or the theme. It lives in memory only (200 steps).
 - v0.12: UI text uses Outfit (the Moss & Night font, bundled from website-style-library v2.0.0); the log and paths stay monospace.
 - Versions: AGP 9.5.3 (built-in Kotlin), Compose BOM 2026.12.00, compileSdk 37.2 (Compose needs ≥37.1), targetSdk 35, minSdk 29.

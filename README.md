@@ -23,7 +23,7 @@ Android's Back goes up one level, Home closes everything. Tapping a menu's butto
 2. Tap a folder: its subfolders and apps appear. A folder with more than eight apps shows the seven most launched ones, `more` shows the rest.
 3. Tap an app.
 
-The dock above the buttons launches with a single tap. It shows your pinned apps, or the five most launched ones if nothing is pinned.
+The dock above the buttons launches with a single tap. It works like a folder you fill yourself: only the apps you put there appear (max 8), and they stay in their normal folder too. It shows up as `dock/` when you sort or drag an app.
 
 ## Drag and drop
 
@@ -42,7 +42,9 @@ With several apps ticked in `move app`, dragging one takes them all. After every
 
 ## Sorting all apps
 
-Tap `sort n` in the top right of `open`, or `mv` → `sort apps`. It shows one app at a time: drag it onto a folder, tap a folder, or keep it where it is. Progress is saved, so you can stop and continue later. Newly installed apps show up there too.
+Tap `sort n` in the top right of `open`, or `mv` → `sort apps`. It shows one app at a time: drag it onto a folder, tap a folder (`dock/` is one of them), or keep it where it is. Progress is saved, so you can stop and continue later. Newly installed apps show up there too.
+
+`uninstall app` removes the shown app (Android asks first; for preinstalled apps it opens the app info, where you can disable them). `remove folders` lets you tap folders to delete them; their apps move up one level.
 
 ## Folders
 
@@ -55,7 +57,7 @@ A new app goes into the folder that matches its Android category (or a guess fro
 | `sort apps` | go through every app once, see above |
 | `undo` | take back the last change to folders, pins or sorting |
 | `move app` | pick a folder, tick one or more apps, `move n apps to ...`, tap the target |
-| `pin app` | tick apps for the dock (max 8) |
+| `dock apps` | tick apps for the dock (max 8) |
 | `new dir` | pick where, then tap a suggested name or spell one |
 | `move dir` | pick a folder, then the folder it goes into (`~/` is the top level) |
 | `rename dir` | pick a folder, spell the new name |

@@ -8,7 +8,7 @@ class DragTest {
     private val browsing = Menu.Browse(Goal.Open, "social")
 
     private fun drop(item: DragItem, target: DropTarget, state: State): State =
-        tapped(state, checkNotNull(dropStep(item, target, state.menu, state.config)))
+        tapped(state, checkNotNull(dropStep(item, target, state.menu, state.config, testApps)))
 
     private fun one(app: App, fromDock: Boolean = false) = DragItem.Apps(listOf(app), fromDock)
 
@@ -20,7 +20,7 @@ class DragTest {
     }
 
     @Test fun droppingWhereItAlreadyIsDoesNothing() =
-        assertNull(dropStep(one(signal), DropTarget.Into("social"), browsing, Config()))
+        assertNull(dropStep(one(signal), DropTarget.Into("social"), browsing, Config(), testApps))
 
     @Test fun draggingASelectedAppTakesTheWholeSelection() {
         val picking = Menu.Browse(Goal.Move, mainFolder, selected = setOf(fileApp.key, filesApp.key))
@@ -64,14 +64,17 @@ class DragTest {
         assertEquals(true, "gone/app" in added.config.pinned)
     }
 
-    @Test fun pinningIntoTheAutomaticDockKeepsItsApps() {
-        val state = State(config = countLaunch(Config(), spotify))
-        assertEquals(listOf(signal, spotify), dockApps(drop(one(signal), DropTarget.DockSlot(0), state).config, testApps))
+    @Test fun dockHoldsOnlyWhatWasPutThere() =
+        assertEquals(emptyList<App>(), dockApps(countLaunch(Config(), spotify), testApps))
+
+    @Test fun fullDockTakesNoMoreAppsButForgetsUninstalledOnes() {
+        val many = List(maxPinned) { App("Many $it", "many.$it", "Main") }
+        val config = Config(pinned = many.map { it.key })
+        assertNull(dropStep(one(signal), DropTarget.DockSlot(0), Menu.Closed, config, testApps + many))
+        assertEquals(listOf(signal), dockApps(drop(one(signal), DropTarget.DockSlot(0), State(config = config)).config, testApps))
     }
 
     @Test fun droppingADockAppBackInItsSlotChangesNothing() {
-        val automatic = State(config = countLaunch(countLaunch(Config(), maps), spotify))
-        assertEquals(automatic, drop(one(maps, true), DropTarget.DockSlot(0), automatic))
         val pinned = State(config = Config(pinned = listOf("gone/app", maps.key)))
         assertEquals(pinned, drop(one(maps, true), DropTarget.DockSlot(0), pinned))
     }
@@ -79,8 +82,8 @@ class DragTest {
     @Test fun draggingOutOfTheDockUnpins() {
         val config = Config(pinned = listOf(maps.key))
         assertEquals(emptyList<String>(), drop(one(maps, true), DropTarget.OffDock, State(config = config)).config.pinned)
-        assertNull(dropStep(one(maps, true), DropTarget.OffDock, Menu.Closed, Config()))
-        assertNull(dropStep(one(maps), DropTarget.OffDock, Menu.Closed, config))
+        assertNull(dropStep(one(maps, true), DropTarget.OffDock, Menu.Closed, Config(), testApps))
+        assertNull(dropStep(one(maps), DropTarget.OffDock, Menu.Closed, config, testApps))
     }
 
     @Test fun dockPreviewShowsTheGap() {

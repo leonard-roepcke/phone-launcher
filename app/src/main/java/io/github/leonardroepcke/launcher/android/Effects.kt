@@ -4,6 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.provider.Settings
 import io.github.leonardroepcke.launcher.core.App
 
 fun launchApp(context: Context, app: App): Boolean {
@@ -20,3 +23,10 @@ fun launchApp(context: Context, app: App): Boolean {
         false
     }
 }
+
+fun uninstallApp(context: Context, app: App): Boolean = runCatching {
+    val info = context.packageManager.getApplicationInfo(app.packageName, 0)
+    val preinstalled = info.flags and ApplicationInfo.FLAG_SYSTEM != 0
+    val action = if (preinstalled) Settings.ACTION_APPLICATION_DETAILS_SETTINGS else Intent.ACTION_DELETE
+    context.startActivity(Intent(action, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}.isSuccess

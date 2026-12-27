@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 
 private const val pressedScale = 0.95f
 
-enum class Emphasis { Plain, Active, Primary }
+enum class Emphasis { Plain, Active, Primary, Danger }
 
 @Composable
 internal fun Modifier.pressable(onTap: () -> Unit): Modifier {
@@ -62,14 +62,19 @@ internal fun RowScope.TextButton(
 ) {
     val fill by animateColorAsState(
         when (emphasis) {
-            Emphasis.Plain -> keyBackground
+            Emphasis.Plain, Emphasis.Danger -> keyBackground
             Emphasis.Active -> accentSoft
             Emphasis.Primary -> accentColor
         },
         tween(fastMillis),
         label = "fill",
     )
-    val textColor = if (emphasis == Emphasis.Primary) background else keyTextColor
+    val textColor = when (emphasis) {
+        Emphasis.Primary -> background
+        Emphasis.Danger -> errorColor
+        else -> keyTextColor
+    }
+    val quiet = emphasis == Emphasis.Plain || emphasis == Emphasis.Danger
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -79,7 +84,7 @@ internal fun RowScope.TextButton(
             .pressable(onTap)
             .clip(controlShape)
             .background(fill)
-            .border(1.dp, if (emphasis == Emphasis.Plain) keyBorder else accentColor, controlShape)
+            .border(1.dp, if (quiet) keyBorder else accentColor, controlShape)
             .padding(horizontal = 4.dp),
     ) {
         BasicText(
