@@ -36,6 +36,7 @@ import io.github.leonardroepcke.launcher.android.loadContactNames
 import io.github.leonardroepcke.launcher.android.loadSession
 import io.github.leonardroepcke.launcher.android.markHomeRequestPending
 import io.github.leonardroepcke.launcher.android.noticeAccessIntent
+import io.github.leonardroepcke.launcher.android.openLink
 import io.github.leonardroepcke.launcher.android.placeCall
 import io.github.leonardroepcke.launcher.android.readControls
 import io.github.leonardroepcke.launcher.android.saveConfig
@@ -200,6 +201,7 @@ class MainActivity : ComponentActivity() {
             Effect.LoadContacts -> showContacts()
             Effect.OpenNoticeAccess -> startActivity(noticeAccessIntent())
             is Effect.AskFallow -> forwardToFallow(effect)
+            is Effect.OpenLink -> if (!openLink(this, effect.link)) dispatch(Event.LinkFailed(effect.link))
             is Effect.Uninstall -> uninstall(effect.app)
             Effect.RequestHome -> requestHome()
         }

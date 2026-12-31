@@ -113,7 +113,7 @@ private fun HomeScreen(state: State, menu: AppMenu, apps: List<App>, onTap: (Eve
         }
         MenuPanel(state.menu, state.config, apps, menu.icons, onStep) { onTap(Event.BackPressed) }
         Dock(menu.dock, menu.icons) { app -> onStep(Step.Launch(app)) }
-        CommandBar(state.menu, state.panelOpen, onStep)
+        CommandBar(state.menu, apps, state.panelOpen, onStep)
     }
 }
 

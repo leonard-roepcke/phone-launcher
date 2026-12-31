@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.provider.Settings
 import io.github.leonardroepcke.launcher.core.App
+import io.github.leonardroepcke.launcher.core.QuickLink
 
 fun launchApp(context: Context, app: App): Boolean {
     val intent = Intent(Intent.ACTION_MAIN)
@@ -22,6 +23,16 @@ fun launchApp(context: Context, app: App): Boolean {
     } catch (error: SecurityException) {
         false
     }
+}
+
+fun openLink(context: Context, link: QuickLink): Boolean = try {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link.uri)).setPackage(link.packageName)
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    true
+} catch (error: ActivityNotFoundException) {
+    false
+} catch (error: SecurityException) {
+    false
 }
 
 fun uninstallApp(context: Context, app: App): Boolean = runCatching {

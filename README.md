@@ -9,6 +9,7 @@ A minimal Android home screen that looks like a terminal. Everything works with 
 | Button | What it does |
 |---|---|
 | `open` | browse your folders and launch an app |
+| `do` | actions of your [Moss](https://github.com/leonard-roepcke/moss) apps: new note, timer, alarm, learn, weather, focus. Only what is installed is shown |
 | `mv` | organize: sort apps, undo, move apps, pin apps, create, move, rename and delete folders |
 | `ctl` | control center: wifi, bluetooth, torch, dnd, hotspot, brightness, volume |
 | `torch`, `wifi` | toggle the flashlight, open the wifi panel |

@@ -13,6 +13,7 @@ sealed interface Effect {
     data class Control(val action: ControlAction) : Effect
     data class Call(val query: String) : Effect
     data class AskFallow(val line: String) : Effect
+    data class OpenLink(val link: QuickLink) : Effect
 }
 
 data class State(
@@ -42,6 +43,7 @@ sealed interface Event {
     data class ContactsLoaded(val names: List<String>) : Event
     data object UndoOfferEnded : Event
     data class CallDone(val line: Line) : Event
+    data class LinkFailed(val link: QuickLink) : Event
     data class FallowAnswered(val reply: FallowReply) : Event
 }
 
@@ -63,6 +65,7 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.ContactsLoaded -> showContacts(state, event.names)
     Event.UndoOfferEnded -> state.copy(undoOffered = false)
     is Event.CallDone -> state.copy(effect = null).withHistory(state.history + event.line)
+    is Event.LinkFailed -> state.withHistory(state.history + error(quickFailed(event.link)))
     is Event.FallowAnswered -> state.withHistory(state.history + fallowLines(event.reply))
 }
 
@@ -85,6 +88,7 @@ private fun run(state: State, command: Command, apps: List<App>): State {
         is Command.Flip -> echoed.copy(effect = Effect.Control(ControlAction.Flip(command.switch, null)))
         is Command.Uninstall -> echoed.copy(effect = Effect.Uninstall(command.app))
         is Command.Call -> echoed.copy(effect = Effect.Call(command.name))
+        is Command.Quick -> echoed.copy(effect = Effect.OpenLink(command.link))
         is Command.Fallow -> echoed.copy(effect = Effect.AskFallow(command.line))
         else -> {
             val outcome = execute(command, apps, state.config)

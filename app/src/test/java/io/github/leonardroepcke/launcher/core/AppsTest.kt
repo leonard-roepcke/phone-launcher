@@ -23,7 +23,7 @@ fun choose(state: State, label: String): State {
 }
 
 fun tapBar(state: State, label: String): State =
-    tapped(state, barRows.flatten().first { it.label == label }.step)
+    tapped(state, barRows(testApps).flatten().first { it.label == label }.step)
 
 class AppsTest {
     private val games = ('a'..'g').map { App("Game $it", "games.$it", "Main", category = "games") }

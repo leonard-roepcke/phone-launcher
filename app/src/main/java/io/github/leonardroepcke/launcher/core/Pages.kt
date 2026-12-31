@@ -7,7 +7,7 @@ private const val initialColumns = 6
 
 fun pageOf(menu: Menu, config: Config, apps: List<App>): Page? = when (menu) {
     Menu.Closed, is Menu.Browse, is Menu.Naming, is Menu.Sort -> null
-    is Menu.Topics -> topicPage(menu.topic, config)
+    is Menu.Topics -> topicPage(menu.topic, config, apps)
     is Menu.PickFolder -> folderPage(menu.use, config, apps)
     is Menu.ConfirmDelete -> confirmPage(menu)
     is Menu.PickLimit -> fallowPage("limit ${menu.app.name}", limitMinutes)
@@ -19,8 +19,9 @@ private fun fallow(label: String, line: String): Choice = Choice(label, Step.Run
 
 private fun fallowPage(line: String, values: List<String>): Page = Page(line, values.map { fallow(it, "$line $it") })
 
-private fun topicPage(topic: Topic, config: Config): Page = when (topic) {
+private fun topicPage(topic: Topic, config: Config, apps: List<App>): Page = when (topic) {
     Topic.Actions -> Page("mv", actionChoices, columns = 2)
+    Topic.Quick -> Page("do", quickChoices(apps))
     Topic.More -> Page("more", moreChoices)
     Topic.Themes -> themesPage(config)
     Topic.Usage -> Page(

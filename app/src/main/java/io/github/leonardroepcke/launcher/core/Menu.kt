@@ -9,7 +9,7 @@ enum class Goal(val title: String) {
     Block("block"),
 }
 
-enum class Topic { Actions, More, Themes, Usage, Limit, Focus }
+enum class Topic { Actions, Quick, More, Themes, Usage, Limit, Focus }
 
 sealed interface FolderUse {
     data object NewIn : FolderUse
@@ -58,10 +58,14 @@ data class Page(val title: String, val choices: List<Choice>, val columns: Int =
 val openMenu: Menu = Menu.Browse(Goal.Open)
 val actionsMenu: Menu = Menu.Topics(Topic.Actions)
 val moreMenu: Menu = Menu.Topics(Topic.More)
+val quickMenu: Menu = Menu.Topics(Topic.Quick)
 
-val barRows: List<List<Choice>> = listOf(
-    listOf(
+private val rootTopics = setOf(Topic.Actions, Topic.Quick, Topic.More)
+
+fun barRows(apps: List<App>): List<List<Choice>> = listOf(
+    listOfNotNull(
         Choice("open", Step.Toggle(openMenu)),
+        Choice("do", Step.Toggle(quickMenu)).takeIf { quickChoices(apps).isNotEmpty() },
         Choice("mv", Step.Toggle(actionsMenu)),
         Choice("ctl", Step.Run(Command.Ctl)),
     ),
@@ -75,7 +79,7 @@ val barRows: List<List<Choice>> = listOf(
 
 fun menuBack(menu: Menu): Menu = when (menu) {
     Menu.Closed -> Menu.Closed
-    is Menu.Topics -> if (menu.topic == Topic.Actions || menu.topic == Topic.More) Menu.Closed else moreMenu
+    is Menu.Topics -> if (menu.topic in rootTopics) Menu.Closed else moreMenu
     is Menu.Browse -> if (menu.folder == topLevel) browseOrigin(menu.goal) else enter(menu, parentOf(menu.folder))
     is Menu.PickFolder -> folderPickOrigin(menu.use)
     is Menu.Sort -> if (menu.removing) menu.copy(removing = false) else Menu.Closed

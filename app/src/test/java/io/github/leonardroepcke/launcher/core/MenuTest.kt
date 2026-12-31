@@ -131,7 +131,7 @@ class MenuTest {
     }
 
     @Test fun everyMenuLeadsBackToTheBar() {
-        val roots = setOf(openMenu, actionsMenu, moreMenu)
+        val roots = setOf(openMenu, actionsMenu, quickMenu, moreMenu)
         everyMenu.forEach { assertTrue("$it", menuRoot(it) in roots) }
     }
 

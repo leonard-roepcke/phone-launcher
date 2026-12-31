@@ -11,6 +11,7 @@ sealed interface Command {
     data class Flip(val switch: Switch) : Command
     data class Call(val name: String) : Command
     data class Fallow(val line: String) : Command
+    data class Quick(val link: QuickLink) : Command
     data class Theme(val name: String) : Command
     data class Pin(val app: App, val slot: Int = dockEnd, val filed: Boolean = false) : Command
     data class Unpin(val app: App) : Command
@@ -33,6 +34,7 @@ fun commandLine(command: Command): String = when (command) {
     is Command.Flip -> command.switch.label
     is Command.Call -> "call ${command.name}"
     is Command.Fallow -> command.line
+    is Command.Quick -> command.link.line
     is Command.Theme -> "theme ${command.name}"
     is Command.Pin -> "pin ${command.app.name}"
     is Command.Unpin -> "unpin ${command.app.name}"
